@@ -26,7 +26,16 @@ function intervalo(p, de, ate) {
   }
 }
 
-export default async function (el) {
+export default async function (el, params = []) {
+  const abas = html`<div class="tabs tabs-inline" role="tablist">
+    <a role="tab" class="tab ${params[0] === 'inativas' ? '' : 'on'}" href="#/relatorios">Desempenho</a>
+    <a role="tab" class="tab ${params[0] === 'inativas' ? 'on' : ''}" href="#/relatorios/inativas">Sem atendimento recente</a></div>`;
+  if (params[0] === 'inativas') {
+    render(el, html`<div class="page-head"><div><h1>Relatórios</h1><p class="muted">Clientes que não voltam há algum tempo.</p></div></div>${abas}<div id="rel-in"></div>`);
+    const { default: inativas } = await import('./relatorio-inativas.js');
+    await inativas($('#rel-in', el));
+    return;
+  }
   let per = 'mes';
   let de = inicioMes(new Date());
   let ate = fimMes(new Date());
@@ -35,6 +44,7 @@ export default async function (el) {
   render(el, html`
     <div class="page-head"><div><h1>Relatórios</h1><p class="muted">Desempenho do negócio no período.</p></div>
       <button class="btn btn-ghost" id="exp">${icon('download')} Exportar planilha (CSV)</button></div>
+    ${abas}
     <div class="toolbar">
       <select id="per" class="sel">${Object.entries(PERIODOS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>
       <span id="custom" class="hide day-nav"><input type="date" id="de" value="${toDateInput(de)}"> até <input type="date" id="ate" value="${toDateInput(ate)}"></span>

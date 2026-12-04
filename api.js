@@ -129,9 +129,34 @@ export const api = {
     return chk(await sb.rpc('minha_agenda', { p_inicio: new Date(inicio).toISOString(), p_fim: new Date(fim).toISOString() })) || [];
   },
 
+  // ---------- Clientes sem atendimento recente / mensagens ----------
+  /** Histórico enxuto de todos os atendimentos (para calcular o último de cada cliente) */
+  async historicoAtendimentos() {
+    return todos(() => sb.from('agendamentos')
+      .select('id,cliente_id,inicio,status,lat,lng,itens:agendamento_itens(servico_id,descricao,quantidade,valor_unitario),valor_deslocamento,desconto')
+      .neq('status', 'orcamento').neq('status', 'cancelado').order('inicio'));
+  },
+  async modelosMensagem() { return chk(await sb.from('mensagens_modelos').select('*').order('ordem').order('nome')); },
+  async salvarModelo(m) {
+    const { id, created_at, updated_at, ...d } = m;
+    if (id) return chk(await sb.from('mensagens_modelos').update(d).eq('id', id).select().single());
+    return chk(await sb.from('mensagens_modelos').insert(d).select().single());
+  },
+  async excluirModelo(id) { return chk(await sb.from('mensagens_modelos').delete().eq('id', id)); },
+  async registrarEnvio(clienteId, modeloNome, texto) {
+    return chk(await sb.from('mensagens_enviadas').insert({ cliente_id: clienteId, modelo_nome: modeloNome || null, texto }));
+  },
+  /** Último envio por cliente */
+  async ultimosEnvios() {
+    const l = await todos(() => sb.from('mensagens_enviadas').select('cliente_id,modelo_nome,enviado_em').order('enviado_em', { ascending: false }));
+    const m = new Map();
+    for (const e of l) if (!m.has(e.cliente_id)) m.set(e.cliente_id, e);
+    return m;
+  },
+
   // ---------- Backup ----------
   async exportarTudo() {
-    const tabelas = ['configuracoes', 'profissionais', 'clientes', 'servicos', 'agendamentos', 'agendamento_itens', 'agendamento_equipe'];
+    const tabelas = ['configuracoes', 'profissionais', 'clientes', 'servicos', 'agendamentos', 'agendamento_itens', 'agendamento_equipe', 'mensagens_modelos', 'mensagens_enviadas'];
     const out = { exportado_em: new Date().toISOString() };
     for (const t of tabelas) {
       out[t] = await todos(() => {

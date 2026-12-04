@@ -13,6 +13,7 @@ para a **Bru Polak – Maquiagem & Lash Design**.
 - **Deslocamento**: valor cobrado da cliente (com cálculo automático por km) e repasse de deslocamento para a parceira.
 - **Repasses**: quanto pagar a cada parceira, registrar o pagamento com data e **comprovante (imagem)**, e enviar extrato.
 - **Relatórios**: faturamento, quanto fica com a Bruna, repasses, ticket médio, serviços mais feitos, desempenho por profissional, melhores clientes, formas de pagamento e exportação para planilha.
+- **Clientes sem atendimento recente** (Relatórios): filtro por serviço e por dias sem atendimento, proximidade dos atendimentos do dia e envio de mensagens pelo WhatsApp com modelos editáveis (promoção, lembrei de você, estarei perto de você hoje…), com registro de quem já recebeu.
 - **Backup** completo em um clique (Configurações).
 
 ## Quem vê o quê
@@ -47,5 +48,6 @@ os campos permitidos), não apenas escondida na tela.
 ## Arquivos
 - `banco-de-dados.sql`: estrutura completa do banco (tabelas, regras de acesso, funções, bucket de comprovantes).
 - `migracao-002.sql`: atualização aplicada em 04/12/2026 (contato da cliente oculto + comprovantes).
+- `migracao-003.sql`: modelos de mensagem e histórico de envios pelo WhatsApp.
 - `config.js`: endereço do banco (a chave "anon" é pública por natureza).
 - Demais arquivos: o app (HTML/CSS/JS puro, sem build), bibliotecas incluídas localmente.
