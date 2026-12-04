@@ -11,7 +11,7 @@ para a **Bru Polak – Maquiagem & Lash Design**.
 - **Orçamentos** em imagem com a marca (profissional, valores separados, deslocamento, data, horário e local), prontos para mandar no WhatsApp.
 - **Roteiro do dia** no mapa: ordem dos atendimentos, km e tempo entre eles, aviso de horário apertado e rota completa no Google Maps/Waze.
 - **Deslocamento**: valor cobrado da cliente (com cálculo automático por km) e repasse de deslocamento para a parceira.
-- **Repasses**: quanto pagar a cada parceira, marcar como pago e enviar extrato.
+- **Repasses**: quanto pagar a cada parceira, registrar o pagamento com data e **comprovante (imagem)**, e enviar extrato.
 - **Relatórios**: faturamento, quanto fica com a Bruna, repasses, ticket médio, serviços mais feitos, desempenho por profissional, melhores clientes, formas de pagamento e exportação para planilha.
 - **Backup** completo em um clique (Configurações).
 
@@ -19,6 +19,9 @@ para a **Bru Polak – Maquiagem & Lash Design**.
 | | Bruna (admin) | Parceira |
 |---|---|---|
 | Agenda | Todos os atendimentos | Só os dela |
+| Nome da cliente, data, horário, local e serviços | Sim | Sim |
+| Telefone, WhatsApp e e-mail da cliente | Sim | **Não** |
+| Comprovante do repasse | Todos | Só os dela |
 | Valor cobrado da cliente, desconto, taxa | Sim | **Nunca** |
 | Valor a receber | Todos | Só o dela |
 | Clientes, serviços, relatórios, configurações | Sim | Não |
@@ -42,6 +45,7 @@ os campos permitidos), não apenas escondida na tela.
 - Faça um **backup mensal** em Configurações → Baixar backup.
 
 ## Arquivos
-- `banco-de-dados.sql`: estrutura completa do banco (tabelas, regras de acesso, funções).
+- `banco-de-dados.sql`: estrutura completa do banco (tabelas, regras de acesso, funções, bucket de comprovantes).
+- `migracao-002.sql`: atualização aplicada em 04/12/2026 (contato da cliente oculto + comprovantes).
 - `config.js`: endereço do banco (a chave "anon" é pública por natureza).
 - Demais arquivos: o app (HTML/CSS/JS puro, sem build), bibliotecas incluídas localmente.

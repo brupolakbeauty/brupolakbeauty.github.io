@@ -1,7 +1,7 @@
 // view-agenda.js — calendário compartilhado (admin vê tudo; parceira vê só os seus)
 import { api } from './api.js';
 import { state, profNome, profCor, profsDoAgendamento, totais } from './state.js';
-import { html, render, $, $$, icon, modal, brl, horaBR, dataLonga, telefoneBR, waLink, statusBadge, LOCAL, toast, msgErro, resumoItens, tint } from './ui.js';
+import { html, render, $, $$, icon, modal, brl, horaBR, dataLonga, statusBadge, LOCAL, toast, msgErro, resumoItens, tint } from './ui.js';
 import { linkMaps, linkWaze } from './geo.js';
 
 export default async function (el) {
@@ -138,10 +138,8 @@ export default async function (el) {
 
 /** Detalhe do atendimento para a parceira (sem valores da cliente) */
 export function detalheParceira(a) {
-  const tel = telefoneBR(a.cliente?.telefone);
-  const wa = waLink(a.cliente?.telefone);
   const domic = a.local_tipo !== 'estudio';
-  modal({
+  const m = modal({
     titulo: 'Atendimento',
     largura: 'md',
     conteudo: html`
@@ -155,8 +153,6 @@ export function detalheParceira(a) {
         <p class="det-line">${icon('pin')} <span>${LOCAL[a.local_tipo] || ''}${a.endereco ? html`<br><span class="muted">${a.endereco}</span>` : ''}</span></p>
         ${a.cliente?.referencia ? html`<p class="det-line small muted">Referência: ${a.cliente.referencia}</p>` : ''}
         <div class="det-actions">
-          ${wa ? html`<a class="btn btn-ghost btn-sm" href="${wa}" target="_blank" rel="noopener">${icon('whatsapp')} WhatsApp</a>` : ''}
-          ${tel ? html`<a class="btn btn-ghost btn-sm" href="tel:${a.cliente.telefone}">${icon('phone')} Ligar</a>` : ''}
           ${domic && (a.endereco || a.lat) ? html`
             <a class="btn btn-ghost btn-sm" href="${linkMaps(a.lat, a.lng, a.endereco)}" target="_blank" rel="noopener">${icon('map')} Maps</a>
             <a class="btn btn-ghost btn-sm" href="${linkWaze(a.lat, a.lng, a.endereco)}" target="_blank" rel="noopener">${icon('waze')} Waze</a>` : ''}
@@ -166,10 +162,15 @@ export function detalheParceira(a) {
           ${(a.itens || []).map((i) => html`<div class="res-l"><span>${i.quantidade > 1 ? `${i.quantidade}× ` : ''}${i.descricao}</span><span>${brl(i.valor_repasse)}</span></div>`)}
           ${Number(a.repasse_deslocamento) ? html`<div class="res-l"><span>Deslocamento</span><span>${brl(a.repasse_deslocamento)}</span></div>` : ''}
           <div class="res-l total"><span>Você recebe</span><span>${brl(a.repasse_total)}</span></div>
-          <p class="small ${a.repasse_pago ? 'ok-txt' : 'muted'}">${a.repasse_pago ? `✓ Pago${a.repasse_pago_em ? ' em ' + a.repasse_pago_em.split('-').reverse().join('/') : ''}` : 'Pagamento pendente'}</p>
+          <p class="small ${a.repasse_pago ? 'ok-txt' : 'muted'}">${a.repasse_pago ? `✓ Pago${a.repasse_pago_em ? ' em ' + a.repasse_pago_em.split('-').reverse().join('/') : ''}` : 'Pagamento pendente'}
+            ${a.comprovante_path ? html` <button class="btn btn-ghost btn-xs" id="ver-comp">${icon('file')} Ver comprovante</button>` : ''}</p>
         </div>
         ${a.equipe?.length ? html`<p class="small"><strong>Equipe:</strong> ${a.equipe.join(', ')}</p>` : ''}
         ${a.obs_equipe ? html`<div class="alert"><strong>Observações</strong><p class="pre">${a.obs_equipe}</p></div>` : ''}
       </div>`,
+  });
+  $('#ver-comp', m.body)?.addEventListener('click', async () => {
+    const { verComprovante } = await import('./comprovante.js');
+    verComprovante(a.comprovante_path);
   });
 }

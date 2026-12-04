@@ -518,3 +518,17 @@ input[type=checkbox], input[type=radio] { width: auto; min-height: 0; accent-col
 
 .rep-card .sec-head .right { display: flex; flex-direction: column; align-items: flex-end; }
 .det-line > span { flex: 1; min-width: 0; }
+
+/* ===== Comprovantes de repasse ===== */
+.tbl-rep td { vertical-align: middle; }
+.tbl-rep .badge .ico { width: 1em; height: 1em; }
+.pay-head { display: flex; align-items: center; gap: .7rem; }
+.pay-head > div { flex: 1; display: flex; flex-direction: column; }
+.pay-total { font: 600 1.5rem var(--serif); }
+.comp-drop { display: flex; align-items: center; gap: .8rem; padding: .7rem; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--surface-2); }
+.comp-drop .grow { display: flex; flex-direction: column; }
+.comp-thumb { width: 56px; height: 56px; border-radius: 10px; background: var(--surface); display: grid; place-items: center; overflow: hidden; color: var(--muted); flex: none; }
+.comp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.comp-view { display: grid; place-items: center; background: var(--surface-2); border-radius: 14px; padding: .6rem; min-height: 200px; }
+.comp-view img { max-width: 100%; max-height: 65vh; border-radius: 8px; }
+@media (max-width: 760px) { .comp-drop { flex-wrap: wrap; } .comp-drop .btn { width: 100%; } }

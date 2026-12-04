@@ -92,7 +92,7 @@ export default async function (el) {
         const ant = idx > 0 ? paradas[idx - 1] : null;
         const folga = ant ? (new Date(a.inicio) - new Date(ant.fim)) / 1000 : null;
         const apertado = perna && folga != null && perna.duracao > folga;
-        const wa = waLink(a.cliente?.telefone);
+        const wa = state.admin ? waLink(a.cliente?.telefone) : null;
         return html`
           ${perna ? html`<div class="leg ${apertado ? 'leg-warn' : ''}">${icon('car')} ${km(perna.distancia)} · ${minutos(perna.duracao)}
             ${apertado ? html`<strong> · tempo apertado (${folga > 0 ? minutos(folga) : 'sem intervalo'})</strong>` : ''}</div>` : ''}

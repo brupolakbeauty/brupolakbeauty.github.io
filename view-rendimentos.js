@@ -35,7 +35,7 @@ export default async function (el) {
               <td>${dataBR(a.inicio)}<br><small class="muted">${horaBR(a.inicio)}</small></td>
               <td>${a.cliente?.nome}<br><small class="muted">${resumoItens(a.itens)}</small></td>
               <td class="r">${brl(a.repasse_total)}</td>
-              <td class="c">${a.repasse_pago ? html`<span class="badge st-confirmado">Pago</span>` : new Date(a.inicio) > agora ? html`<span class="badge st-agendado">Previsto</span>` : html`<span class="badge st-orcamento">A receber</span>`}</td>
+              <td class="c">${a.repasse_pago ? html`<span class="badge st-confirmado">Pago</span>${a.comprovante_path ? html`<br><button class="btn btn-text btn-xs" data-comp="${i}">${icon('file')} comprovante</button>` : ''}` : new Date(a.inicio) > agora ? html`<span class="badge st-agendado">Previsto</span>` : html`<span class="badge st-orcamento">A receber</span>`}</td>
             </tr>`)}</tbody></table></div>` : vazio('Nenhum atendimento neste mês.')}
         </section>
         <section class="card">
@@ -45,6 +45,11 @@ export default async function (el) {
       </div>`);
     $('#ant', el).addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); carregar(); });
     $('#prox', el).addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() + 1, 1); carregar(); });
+    $$('[data-comp]', el).forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const { verComprovante } = await import('./comprovante.js');
+      verComprovante(ags[Number(b.dataset.comp)].comprovante_path);
+    }));
     $$('[data-i]', el).forEach((r) => r.addEventListener('click', async () => {
       const { detalheParceira } = await import('./view-agenda.js');
       detalheParceira(ags[Number(r.dataset.i)]);

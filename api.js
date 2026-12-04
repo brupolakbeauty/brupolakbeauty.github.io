@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 let sb = null;
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const chk = ({ data, error }) => { if (error) throw error; return data; };
 
 const SEL_AG = `*, cliente:clientes(id,nome,telefone,email,data_nascimento,cep,logradouro,numero,complemento,bairro,cidade,uf,referencia,lat,lng),
@@ -99,10 +100,28 @@ export const api = {
   async salvarAgendamento(payload) { return chk(await sb.rpc('salvar_agendamento', { p: payload })); },
   async excluirAgendamento(id) { return chk(await sb.from('agendamentos').delete().eq('id', id)); },
   async mudarStatus(id, status) { return chk(await sb.from('agendamentos').update({ status }).eq('id', id)); },
-  async marcarRepasse(agendamentoId, profissionalId, pago) {
-    return chk(await sb.from('agendamento_equipe')
-      .update({ repasse_pago: pago, repasse_pago_em: pago ? new Date().toISOString().slice(0, 10) : null })
+  /** pago=false limpa data e comprovante. comprovante: undefined = não mexe; null = remove; texto = caminho */
+  async marcarRepasse(agendamentoId, profissionalId, pago, { data, comprovante } = {}) {
+    const d = { repasse_pago: pago, repasse_pago_em: pago ? (data || hojeISO()) : null };
+    if (!pago) d.comprovante_path = null;
+    else if (comprovante !== undefined) d.comprovante_path = comprovante;
+    return chk(await sb.from('agendamento_equipe').update(d)
       .eq('agendamento_id', agendamentoId).eq('profissional_id', profissionalId));
+  },
+
+  // ---------- Comprovantes (Storage privado) ----------
+  async enviarComprovante(profissionalId, blob) {
+    const nome = `${hojeISO()}-${crypto.randomUUID().slice(0, 8)}.jpg`;
+    const path = `${profissionalId}/${nome}`;
+    chk(await sb.storage.from('comprovantes').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    return path;
+  },
+  async urlComprovante(path) {
+    return chk(await sb.storage.from('comprovantes').createSignedUrl(path, 600)).signedUrl;
+  },
+  async removerComprovante(path) {
+    const { count } = await sb.from('agendamento_equipe').select('agendamento_id', { count: 'exact', head: true }).eq('comprovante_path', path);
+    if (!count) chk(await sb.storage.from('comprovantes').remove([path]));
   },
 
   // ---------- Parceira ----------

@@ -144,8 +144,10 @@ create table if not exists public.agendamento_equipe (
   repasse_deslocamento  numeric(10,2) not null default 0 check (repasse_deslocamento >= 0),
   repasse_pago          boolean not null default false,
   repasse_pago_em       date,
+  comprovante_path      text,
   primary key (agendamento_id, profissional_id)
 );
+alter table public.agendamento_equipe add column if not exists comprovante_path text;
 create index if not exists equipe_profissional_idx on public.agendamento_equipe (profissional_id);
 
 -- ---------------------------------------------------------------------
@@ -364,7 +366,8 @@ begin
           'lat', a.lat,
           'lng', a.lng,
           'obs_equipe', a.obs_equipe,
-          'cliente', jsonb_build_object('nome', c.nome, 'telefone', c.telefone, 'referencia', c.referencia),
+          -- Somente o nome da cliente: telefone, WhatsApp e e-mail NÃO são enviados às parceiras
+          'cliente', jsonb_build_object('nome', c.nome, 'referencia', c.referencia),
           'itens', coalesce((
               select jsonb_agg(jsonb_build_object(
                        'descricao', i.descricao,
@@ -381,6 +384,7 @@ begin
               where i.agendamento_id = a.id and i.profissional_id = v_pid), 0) + e.repasse_deslocamento,
           'repasse_pago', e.repasse_pago,
           'repasse_pago_em', e.repasse_pago_em,
+          'comprovante_path', e.comprovante_path,
           'equipe', coalesce((
               select jsonb_agg(p2.nome order by p2.nome)
               from public.agendamento_equipe e2
@@ -510,6 +514,24 @@ begin
 
   return v_id;
 end $$;
+
+-- ---------------------------------------------------------------------
+-- Comprovantes de repasse (Supabase Storage, bucket privado)
+--   caminho: <profissional_id>/<arquivo>.jpg
+--   admin: tudo · parceira: só lê os comprovantes da própria pasta
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('comprovantes', 'comprovantes', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists comprovantes_admin on storage.objects;
+create policy comprovantes_admin on storage.objects for all to authenticated
+  using (bucket_id = 'comprovantes' and (select public.eh_admin()))
+  with check (bucket_id = 'comprovantes' and (select public.eh_admin()));
+
+drop policy if exists comprovantes_parceira_le on storage.objects;
+create policy comprovantes_parceira_le on storage.objects for select to authenticated
+  using (bucket_id = 'comprovantes' and (storage.foldername(name))[1] = (select public.minha_profissional_id())::text);
 
 -- Keep-alive (evita pausa do projeto gratuito por inatividade)
 create or replace function public.ping() returns text
