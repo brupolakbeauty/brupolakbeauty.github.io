@@ -295,8 +295,18 @@ export function listaRegras(senha, email) {
   return html`<ul class="pw-rules">${regrasSenha(senha, email).map((r) => html`<li class="${r.ok ? 'ok' : ''}">${icon(r.ok ? 'check' : 'x')} ${r.txt}</li>`)}</ul>`;
 }
 
-export function baixarArquivo(nome, conteudo, tipo = 'text/plain') {
+export async function baixarArquivo(nome, conteudo, tipo = 'text/plain') {
   const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo], { type: tipo });
+  // No iPhone/iPad (principalmente no app instalado) o download direto não funciona bem:
+  // usa a folha de compartilhar, que permite salvar em Arquivos/Fotos ou enviar.
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && navigator.canShare) {
+    const arq = new File([blob], nome, { type: blob.type || tipo });
+    if (navigator.canShare({ files: [arq] })) {
+      try { await navigator.share({ files: [arq], title: nome }); return; }
+      catch (e) { if (e?.name === 'AbortError') return; }
+    }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = nome;

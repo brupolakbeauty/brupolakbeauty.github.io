@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { state } from './state.js';
 import { html, render, $, icon, toast, msgErro, lerForm, carregando, listaRegras, senhaForte } from './ui.js';
 import { APP_VERSAO } from './config.js';
+import { passosInstalacao, instalado, podeInstalarDireto, instalarAgora } from './instalar.js';
 
 export default async function (el) {
   const p = state.perfil;
@@ -25,11 +26,19 @@ export default async function (el) {
           <li>Não compartilhe sua senha — cada profissional tem o próprio acesso.</li>
           <li>Em aparelhos de outras pessoas, toque em <strong>Sair</strong> ao terminar.</li>
           <li>Esqueceu a senha? Peça à administradora para resetar o seu acesso.</li>
-          <li>Para usar como app: no celular, abra o menu do navegador e escolha <strong>“Adicionar à tela inicial”</strong>.</li>
+          <li>Para usar como aplicativo, veja <strong>Usar como aplicativo</strong> nesta página.</li>
         </ul>
         <p class="small muted">Versão ${APP_VERSAO}</p>
       </section>
+      <section class="card">
+        <h3>${icon('download')} Usar como aplicativo</h3>
+        ${instalado()
+          ? html`<p class="ok-txt">✓ Você está usando o app instalado.</p><p class="small muted">Para remover, segure o ícone Bru Polak na tela de início e escolha Remover.</p>`
+          : html`<p class="small muted">Instale o sistema no celular ou no computador: ele ganha um ícone próprio, abre em tela cheia e entra direto, sem precisar abrir o navegador.</p>
+            ${podeInstalarDireto() ? html`<button class="btn btn-primary" id="instalar-ja">${icon('download')} Instalar agora</button>` : passosInstalacao()}`}
+      </section>
     </div>`);
+  $('#instalar-ja', el)?.addEventListener('click', async () => { if (await instalarAgora()) toast('App instalado!'); });
   const f = $('#f-pw', el);
   const upd = () => render($('#regras', el), listaRegras(f.senha.value, p.email || ''));
   f.senha.addEventListener('input', upd); upd();

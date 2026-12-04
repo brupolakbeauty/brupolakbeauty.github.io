@@ -574,3 +574,23 @@ input[type=checkbox], input[type=radio] { width: auto; min-height: 0; accent-col
 .prof-card, .cli-card, .orc-card, .form, .det, .rep-list, .resumo { grid-template-columns: minmax(0, 1fr); }
 .cli-top { min-width: 0; }
 .cli-top .badge { flex: none; }
+
+/* ===== iPhone / app instalado ===== */
+html { background: var(--bg); -webkit-tap-highlight-color: transparent; }
+button, a, .chip, .tab, label { touch-action: manipulation; }
+/* iOS dá zoom ao tocar em campos com letra menor que 16px */
+@media (hover: none) and (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+@media (display-mode: standalone) { body { overscroll-behavior-y: none; } .auth-foot { display: none; } }
+.install-banner { position: fixed; left: 12px; right: 12px; bottom: calc(86px + var(--safe-b)); z-index: 90; max-width: 460px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: .9rem; box-shadow: 0 18px 40px -16px #3a2e2966; opacity: 0; transform: translateY(14px); transition: .25s; }
+.install-banner.show { opacity: 1; transform: none; }
+.auth ~ .install-banner, body:not(:has(.bottom-nav)) .install-banner { bottom: calc(16px + var(--safe-b)); }
+@media (min-width: 961px) { .install-banner { bottom: 1.2rem; } }
+.install-card { display: flex; gap: .75rem; align-items: flex-start; }
+.install-card .grow { display: flex; flex-direction: column; gap: .15rem; }
+.install-ico { width: 48px; height: 48px; border-radius: 12px; flex: none; box-shadow: 0 2px 6px #3a2e2930; }
+.install-x { margin: -6px -6px 0 0; }
+.install-how { margin-top: .4rem; }
+.install-ver { align-self: flex-start; margin-top: .45rem; }
+.install-go { margin-top: .7rem; }
+.install-steps { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; font-size: .88rem; }
+.install-steps .ico { width: 1.15em; height: 1.15em; vertical-align: -.2em; color: #0A84FF; }

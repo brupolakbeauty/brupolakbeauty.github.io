@@ -96,6 +96,7 @@ function telaLogin(aba = 'entrar') {
     </div>`);
 
   $$('.tab', root).forEach((t) => t.addEventListener('click', () => telaLogin(t.dataset.aba)));
+  sugerirInstalacao();
   $$('.pw-eye', root).forEach((b) => b.addEventListener('click', () => {
     const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password';
   }));
@@ -164,6 +165,11 @@ async function iniciarSessao() {
 
 function rotas() { return state.admin ? ROTAS_ADMIN : ROTAS_PARCEIRA; }
 
+/** Convite discreto para instalar como app no celular (iPhone/Android) */
+function sugerirInstalacao() {
+  setTimeout(() => import('./instalar.js').then((m) => m.mostrarBannerInstalacao()).catch(() => {}), 1500);
+}
+
 function montarLayout() {
   const rs = rotas();
   const mob = rs.filter((r) => r.mob);
@@ -195,6 +201,7 @@ function montarLayout() {
         ${state.admin ? html`<button id="btn-mais" data-rota="mais">${icon('menu')}<span>Mais</span></button>` : ''}
       </nav>
     </div>`);
+  sugerirInstalacao();
   const sair = async () => { await api.sair(); state.sessao = null; location.hash = ''; telaLogin(); };
   $('#btn-sair').addEventListener('click', sair);
   $('#btn-sair-m').addEventListener('click', sair);
