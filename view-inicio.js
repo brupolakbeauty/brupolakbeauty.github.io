@@ -56,7 +56,7 @@ async function admin(el) {
       <section class="card">
         <div class="sec-head"><h3>Orçamentos em aberto</h3><a class="link" href="#/orcamentos">Ver todos</a></div>
         ${orcAbertos.length ? html`<ul class="mini-list">${orcAbertos.slice(0, 5).map((o) => html`
-          <li><button class="row-btn" data-ag="${o.id}"><span><strong>${o.cliente?.nome}</strong><small class="muted">${dataCurta(o.inicio)} · ${o.titulo || resumoItens(o.itens)}</small></span>
+          <li><button class="row-btn" data-ag="${o.id}"><span class="row-txt"><strong>${o.cliente?.nome}</strong><small class="muted">${dataCurta(o.inicio)} · ${o.titulo || resumoItens(o.itens)}</small></span>
           <strong>${brl(totais(o).total)}</strong></button></li>`)}</ul>` : vazio('Nenhum orçamento aguardando resposta.')}
       </section>
       <section class="card">
@@ -84,8 +84,8 @@ function listaAg(ags, comData = false) {
     <li><button class="ag-item" data-ag="${a.id}">
       <div class="ag-time"><strong>${horaBR(a.inicio)}</strong>${comData ? html`<small>${dataCurta(a.inicio)}</small>` : html`<small>${horaBR(a.fim)}</small>`}</div>
       <div class="ag-body">
-        <strong>${a.cliente?.nome}</strong>${a.titulo ? html` <span class="muted">· ${a.titulo}</span>` : ''}
-        <small class="muted">${resumoItens(a.itens)}</small>
+        <span class="ag-title"><strong>${a.cliente?.nome}</strong>${a.titulo ? html` <span class="muted">· ${a.titulo}</span>` : ''}</span>
+        <small class="muted ag-line">${resumoItens(a.itens)}</small>
         <span class="dots">${profsDoAgendamento(a).map((p) => html`<span class="pchip"><i class="dot" style="background:${profCor(p)}"></i>${profNome(p).split(' ')[0]}</span>`)}</span>
       </div>
       ${statusBadge(a.status)}
@@ -120,9 +120,9 @@ async function parceira(el) {
       ${proximos.length ? html`<ul class="ag-list">${proximos.map((a, idx) => html`
         <li><button class="ag-item" data-i="${idx}">
           <div class="ag-time"><strong>${horaBR(a.inicio)}</strong><small>${dataCurta(a.inicio)}</small></div>
-          <div class="ag-body"><strong>${a.cliente?.nome}</strong>
-            <small class="muted">${resumoItens(a.itens)}</small>
-            ${a.endereco ? html`<small class="muted">${icon('pin')} ${a.endereco}</small>` : ''}</div>
+          <div class="ag-body"><span class="ag-title"><strong>${a.cliente?.nome}</strong>${a.titulo ? html` <span class="muted">· ${a.titulo}</span>` : ''}</span>
+            <small class="muted ag-line">${resumoItens(a.itens)}</small>
+            ${a.endereco ? html`<small class="muted ag-line">${icon('pin')} ${a.endereco}</small>` : ''}</div>
           <strong class="money">${brl(a.repasse_total)}</strong>
         </button></li>`)}</ul>` : vazio('Nenhum atendimento nos próximos 14 dias.')}
     </section>`);

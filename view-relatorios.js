@@ -141,7 +141,7 @@ export default async function (el) {
           <tbody>${serie.map((s) => html`<tr><td>${s.label}</td><td class="r">${s.n}</td><td class="r">${brl(s.liq)}</td><td class="r">${brl(s.rep)}</td><td class="r">${brl(s.liq + s.rep)}</td></tr>`)}</tbody></table></div></details>
       </section>
 
-      <div class="grid-2">
+      <div class="grid-2 rel-grid">
         <section class="card">
           <h3>Serviços mais realizados</h3>
           ${servL.length ? html`<div class="chart-box" style="height:${Math.max(160, servL.length * 44)}px"><canvas id="ch-serv" role="img" aria-label="Quantidade por serviço"></canvas></div>
@@ -199,7 +199,8 @@ export default async function (el) {
         options: {
           indexAxis: 'y', responsive: true, maintainAspectRatio: false,
           plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: { label: (c) => ` ${c.parsed.x} realizado(s) · ${moeda(servL[c.dataIndex][1].fat)}` } } },
-          scales: { x: { grid: { color: '#F1E9E3' }, border: { display: false }, ticks: { precision: 0 } }, y: { grid: { display: false }, border: { color: '#E6DCD4' } } },
+          scales: { x: { grid: { color: '#F1E9E3' }, border: { display: false }, ticks: { precision: 0 } },
+            y: { grid: { display: false }, border: { color: '#E6DCD4' }, ticks: { callback(v) { const t = this.getLabelForValue(v); const max = window.innerWidth < 500 ? 16 : 26; return t.length > max ? t.slice(0, max - 1) + '…' : t; } } } },
         },
       }));
     }

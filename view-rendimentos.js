@@ -29,13 +29,13 @@ export default async function (el) {
       <div class="grid-2">
         <section class="card">
           <h3>Atendimentos</h3>
-          ${ags.length ? html`<div class="table-wrap"><table class="tbl">
+          ${ags.length ? html`<div class="table-wrap"><table class="tbl tbl-cards">
             <thead><tr><th>Data</th><th>Cliente</th><th class="r">Você recebe</th><th class="c">Situação</th></tr></thead>
             <tbody>${ags.map((a, i) => html`<tr class="click" data-i="${i}">
-              <td>${dataBR(a.inicio)}<br><small class="muted">${horaBR(a.inicio)}</small></td>
-              <td>${a.cliente?.nome}<br><small class="muted">${resumoItens(a.itens)}</small></td>
-              <td class="r">${brl(a.repasse_total)}</td>
-              <td class="c">${a.repasse_pago ? html`<span class="badge st-confirmado">Pago</span>${a.comprovante_path ? html`<br><button class="btn btn-text btn-xs" data-comp="${i}">${icon('file')} comprovante</button>` : ''}` : new Date(a.inicio) > agora ? html`<span class="badge st-agendado">Previsto</span>` : html`<span class="badge st-orcamento">A receber</span>`}</td>
+              <td data-label="Data"><span class="cell-row">${dataBR(a.inicio)} <small class="muted">${horaBR(a.inicio)}</small></span></td>
+              <td data-label="Cliente"><span class="cell"><span>${a.cliente?.nome}</span><small class="muted">${resumoItens(a.itens)}</small></span></td>
+              <td data-label="Você recebe" class="r">${brl(a.repasse_total)}</td>
+              <td data-label="Situação" class="c">${a.repasse_pago ? html`<span class="cell"><span class="badge st-confirmado">Pago</span>${a.comprovante_path ? html`<button class="btn btn-text btn-xs" data-comp="${i}">${icon('file')} comprovante</button>` : ''}</span>` : new Date(a.inicio) > agora ? html`<span class="badge st-agendado">Previsto</span>` : html`<span class="badge st-orcamento">A receber</span>`}</td>
             </tr>`)}</tbody></table></div>` : vazio('Nenhum atendimento neste mês.')}
         </section>
         <section class="card">

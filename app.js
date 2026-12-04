@@ -1,7 +1,7 @@
 // app.js — inicialização, login, layout e navegação
 import { api } from './api.js';
 import { state, carregarBase } from './state.js';
-import { html, render, $, $$, icon, toast, msgErro, listaRegras, senhaForte, carregando, lerForm, modal } from './ui.js';
+import { html, render, $, $$, icon, toast, msgErro, listaRegras, senhaForte, carregando, lerForm, modal, cap } from './ui.js';
 
 // Impede que o sistema seja exibido dentro de outro site (clickjacking)
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('frame'); }
@@ -191,7 +191,7 @@ function montarLayout() {
         <main id="view" tabindex="-1"></main>
       </div>
       <nav class="bottom-nav">
-        ${mob.map((r) => html`<a href="#/${r.id}" data-rota="${r.id}">${icon(r.ico)}<span>${r.nome.replace('Minha ', '')}</span></a>`)}
+        ${mob.map((r) => html`<a href="#/${r.id}" data-rota="${r.id}">${icon(r.ico)}<span>${cap(r.nome.replace('Minha ', ''))}</span></a>`)}
         ${state.admin ? html`<button id="btn-mais" data-rota="mais">${icon('menu')}<span>Mais</span></button>` : ''}
       </nav>
     </div>`);

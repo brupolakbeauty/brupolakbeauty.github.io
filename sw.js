@@ -1,5 +1,5 @@
 // Service worker: funciona offline para a "casca" do app; dados sempre vêm do servidor.
-const CACHE = 'brupolak-v3';
+const CACHE = 'brupolak-v4';
 const ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'api.js', 'ui.js', 'state.js', 'config.js', 'geo.js',
   'agendamento-form.js', 'orcamento-img.js', 'comprovante.js',

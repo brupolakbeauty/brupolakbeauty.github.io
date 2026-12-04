@@ -51,23 +51,23 @@ export default async function (el) {
               <div><strong>${g.p.nome}</strong><small class="muted">${g.p.chave_pix ? `Pix: ${g.p.chave_pix}` : 'Sem chave Pix cadastrada'}</small></div></div>
             <div class="right"><small class="muted">Pendente</small><strong class="money">${brl(g.pend)}</strong></div>
           </div>
-          <div class="table-wrap"><table class="tbl tbl-rep">
+          <div class="table-wrap"><table class="tbl tbl-rep tbl-cards">
             <thead><tr><th>Data</th><th>Cliente</th><th>Serviços</th><th class="r">Valor</th><th>Pagamento</th><th>Comprovante</th></tr></thead>
             <tbody>${g.linhas.filter((x) => !soPend || !x.r.pago).map((x) => html`
               <tr class="${new Date(x.a.inicio) > new Date() ? 'futuro' : ''}">
-                <td>${dataBR(x.a.inicio)}<br><small class="muted">${horaBR(x.a.inicio)}</small></td>
-                <td>${x.a.cliente?.nome}</td>
-                <td><small>${resumoItens(x.r.itens)}${x.r.deslocamento ? ' + deslocamento' : ''}</small></td>
-                <td class="r">${brl(x.r.total)}</td>
-                <td>${x.r.pago
-                  ? html`<span class="badge st-confirmado">${icon('check')} Pago ${dataCurtaISO(x.r.pagoEm)}</span>
-                         <button class="btn btn-text btn-xs" data-desfazer="${x.a.id}" data-p="${g.p.id}">desfazer</button>`
+                <td data-label="Data"><span class="cell-row">${dataBR(x.a.inicio)} <small class="muted">${horaBR(x.a.inicio)}</small></span></td>
+                <td data-label="Cliente">${x.a.cliente?.nome}</td>
+                <td data-label="Serviços"><small>${resumoItens(x.r.itens)}${x.r.deslocamento ? ' + deslocamento' : ''}</small></td>
+                <td data-label="Valor" class="r">${brl(x.r.total)}</td>
+                <td data-label="Pagamento">${x.r.pago
+                  ? html`<span class="cell-row"><span class="badge st-confirmado">${icon('check')} Pago ${dataCurtaISO(x.r.pagoEm)}</span>
+                         <button class="btn btn-text btn-xs" data-desfazer="${x.a.id}" data-p="${g.p.id}">desfazer</button></span>`
                   : html`<button class="btn btn-primary btn-xs" data-pagar="${x.a.id}" data-p="${g.p.id}">Registrar pagamento</button>`}</td>
-                <td>${x.comp
+                <td data-label="Comprovante">${x.comp
                   ? html`<button class="btn btn-ghost btn-xs" data-ver="${x.a.id}" data-p="${g.p.id}">${icon('file')} Ver</button>`
                   : x.r.pago ? html`<button class="btn btn-ghost btn-xs" data-anexar="${x.a.id}" data-p="${g.p.id}">${icon('plus')} Anexar</button>` : html`<span class="muted">—</span>`}</td>
               </tr>`)}</tbody>
-            <tfoot><tr><td colspan="3">Total do mês</td><td class="r">${brl(g.total)}</td><td colspan="2"></td></tr></tfoot>
+            <tfoot><tr><td colspan="3" class="tf-l">Total do mês</td><td class="r">${brl(g.total)}</td><td colspan="2" class="tf-x"></td></tr></tfoot>
           </table></div>
           <div class="orc-card-actions">
             ${g.pend > 0 ? html`<button class="btn btn-primary btn-sm" data-todos="${g.p.id}">${icon('check')} Registrar pagamento de tudo (${brl(g.pend)})</button>` : ''}
