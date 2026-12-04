@@ -1,0 +1,225 @@
+// view-relatorios.js — relatórios gerenciais (admin)
+import { api } from './api.js';
+import { state, totais, profNome, repasseDe, profsDoAgendamento, prof } from './state.js';
+import {
+  html, render, $, $$, icon, brl, pct, dataBR, inicioMes, fimMes, inicioDia, fimDia, addDias, mesCurto, toDateInput,
+  csv, baixarArquivo, vazio, PAGTO, STATUS, LOCAL,
+} from './ui.js';
+
+// Paleta validada (contraste, daltonismo e separação) para os gráficos
+const COR_LIQ = '#9E4466';   // fica com você
+const COR_REP = '#C0852C';   // repasses
+const SURF = '#FFFDFB';
+
+const PERIODOS = {
+  mes: 'Este mês', mes_ant: 'Mês passado', tri: 'Últimos 3 meses', sem: 'Últimos 6 meses', ano: 'Este ano', custom: 'Personalizado',
+};
+function intervalo(p, de, ate) {
+  const h = new Date();
+  switch (p) {
+    case 'mes_ant': { const r = new Date(h.getFullYear(), h.getMonth() - 1, 1); return [inicioMes(r), fimMes(r)]; }
+    case 'tri': return [new Date(h.getFullYear(), h.getMonth() - 2, 1), fimMes(h)];
+    case 'sem': return [new Date(h.getFullYear(), h.getMonth() - 5, 1), fimMes(h)];
+    case 'ano': return [new Date(h.getFullYear(), 0, 1), new Date(h.getFullYear(), 11, 31, 23, 59, 59)];
+    case 'custom': return [inicioDia(de), fimDia(ate)];
+    default: return [inicioMes(h), fimMes(h)];
+  }
+}
+
+export default async function (el) {
+  let per = 'mes';
+  let de = inicioMes(new Date());
+  let ate = fimMes(new Date());
+  let charts = [];
+
+  render(el, html`
+    <div class="page-head"><div><h1>Relatórios</h1><p class="muted">Desempenho do negócio no período.</p></div>
+      <button class="btn btn-ghost" id="exp">${icon('download')} Exportar planilha (CSV)</button></div>
+    <div class="toolbar">
+      <select id="per" class="sel">${Object.entries(PERIODOS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>
+      <span id="custom" class="hide day-nav"><input type="date" id="de" value="${toDateInput(de)}"> até <input type="date" id="ate" value="${toDateInput(ate)}"></span>
+    </div>
+    <div id="rel"></div>`);
+
+  let dados = [];
+  async function carregar() {
+    const [a, b] = intervalo(per, de, ate);
+    render($('#rel', el), html`<div class="loading-view"><span class="spinner"></span></div>`);
+    charts.forEach((c) => c.destroy()); charts = [];
+    const [ags, clientes] = await Promise.all([api.agendamentos(a, b), api.clientes()]);
+    dados = ags;
+    desenhar(ags, clientes, a, b);
+  }
+
+  function desenhar(ags, clientes, a, b) {
+    const v = ags.filter((x) => !['cancelado', 'orcamento'].includes(x.status));
+    const canc = ags.filter((x) => x.status === 'cancelado').length;
+    const orc = ags.filter((x) => x.status === 'orcamento');
+    const T = v.map((x) => ({ x, t: totais(x) }));
+    const soma = (f) => T.reduce((s, o) => s + f(o), 0);
+    const fat = soma((o) => o.t.total);
+    const liq = soma((o) => o.t.liquido);
+    const rep = soma((o) => o.t.repasses);
+    const desl = soma((o) => o.t.deslocamento);
+    const desc = soma((o) => o.t.desconto);
+    const recebido = v.reduce((s, x) => s + Number(x.valor_recebido || 0) + (x.pagamento_status === 'pago' && !Number(x.valor_recebido) ? totais(x).total : 0), 0);
+    const domic = v.filter((x) => x.local_tipo === 'domicilio').length;
+
+    if (!ags.length) { render($('#rel', el), vazio('Sem atendimentos no período escolhido.')); return; }
+
+    // série temporal
+    const dias = (b - a) / 86400000;
+    const porSemana = dias <= 62;
+    const chave = (d) => {
+      d = new Date(d);
+      if (porSemana) { const s = addDias(inicioDia(d), -((d.getDay() + 6) % 7)); return toDateInput(s); }
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const buckets = new Map();
+    for (let d = new Date(a); d <= b; d = porSemana ? addDias(d, 7) : new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+      const k = chave(d);
+      if (!buckets.has(k)) buckets.set(k, { liq: 0, rep: 0, n: 0, label: porSemana ? `sem. ${k.slice(8)}/${k.slice(5, 7)}` : mesCurto(new Date(d.getFullYear(), d.getMonth(), 1)) });
+    }
+    T.forEach(({ x, t }) => { const k = chave(x.inicio); const bk = buckets.get(k); if (bk) { bk.liq += t.liquido; bk.rep += t.repasses; bk.n++; } });
+    const serie = [...buckets.values()];
+
+    // serviços
+    const serv = {};
+    v.forEach((x) => (x.itens || []).forEach((i) => {
+      const s = serv[i.descricao] || (serv[i.descricao] = { qtd: 0, fat: 0 });
+      s.qtd += Number(i.quantidade); s.fat += Number(i.quantidade) * Number(i.valor_unitario);
+    }));
+    const servL = Object.entries(serv).sort((p, q) => q[1].qtd - p[1].qtd);
+
+    // profissionais
+    const profs = {};
+    v.forEach((x) => {
+      profsDoAgendamento(x).forEach((pid) => {
+        const r = repasseDe(x, pid);
+        const p = profs[pid] || (profs[pid] = { at: 0, serv: 0, fat: 0, rep: 0 });
+        p.at++;
+        r.itens.forEach((i) => { p.serv += Number(i.quantidade); p.fat += Number(i.quantidade) * Number(i.valor_unitario); });
+        p.rep += prof(pid)?.papel === 'admin' ? 0 : r.total;
+      });
+    });
+    const profL = Object.entries(profs).sort((p, q) => q[1].fat - p[1].fat);
+
+    // clientes
+    const cli = {};
+    T.forEach(({ x, t }) => { const c = cli[x.cliente_id] || (cli[x.cliente_id] = { nome: x.cliente?.nome, n: 0, tot: 0 }); c.n++; c.tot += t.total; });
+    const cliL = Object.values(cli).sort((p, q) => q.tot - p.tot).slice(0, 10);
+    const novos = clientes.filter((c) => new Date(c.created_at) >= a && new Date(c.created_at) <= b).length;
+
+    // pagamento
+    const formas = {};
+    v.forEach((x) => { const k = x.forma_pagamento || 'Não informado'; formas[k] = (formas[k] || 0) + totais(x).total; });
+
+    render($('#rel', el), html`
+      <div class="stats stats-6">
+        <div class="stat"><small>Faturamento</small><strong>${brl(fat)}</strong></div>
+        <div class="stat accent"><small>Fica com você</small><strong>${brl(liq)}</strong></div>
+        <div class="stat"><small>Repasses às parceiras</small><strong>${brl(rep)}</strong></div>
+        <div class="stat"><small>Atendimentos</small><strong>${v.length}</strong></div>
+        <div class="stat"><small>Ticket médio</small><strong>${brl(v.length ? fat / v.length : 0)}</strong></div>
+        <div class="stat"><small>A receber de clientes</small><strong>${brl(Math.max(fat - recebido, 0))}</strong></div>
+      </div>
+      <div class="mini-stats">
+        <span>Deslocamentos cobrados: <strong>${brl(desl)}</strong></span>
+        <span>Descontos: <strong>${brl(desc)}</strong></span>
+        <span>A domicílio: <strong>${pct(v.length ? (domic / v.length) * 100 : 0)}</strong></span>
+        <span>Cancelados: <strong>${canc}</strong></span>
+        <span>Orçamentos em aberto: <strong>${orc.length}</strong> (${brl(orc.reduce((s, x) => s + totais(x).total, 0))})</span>
+        <span>Clientes novas: <strong>${novos}</strong></span>
+      </div>
+
+      <section class="card">
+        <div class="sec-head"><h3>Faturamento por ${porSemana ? 'semana' : 'mês'}</h3>
+          <div class="legend"><span><i style="background:${COR_LIQ}"></i>Fica com você</span><span><i style="background:${COR_REP}"></i>Repasses</span></div></div>
+        <div class="chart-box"><canvas id="ch-tempo" role="img" aria-label="Faturamento por período: valor que fica com você e repasses"></canvas></div>
+        <details class="tbl-details"><summary>Ver tabela</summary><div class="table-wrap"><table class="tbl">
+          <thead><tr><th>Período</th><th class="r">Atend.</th><th class="r">Fica com você</th><th class="r">Repasses</th><th class="r">Total</th></tr></thead>
+          <tbody>${serie.map((s) => html`<tr><td>${s.label}</td><td class="r">${s.n}</td><td class="r">${brl(s.liq)}</td><td class="r">${brl(s.rep)}</td><td class="r">${brl(s.liq + s.rep)}</td></tr>`)}</tbody></table></div></details>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <h3>Serviços mais realizados</h3>
+          ${servL.length ? html`<div class="chart-box" style="height:${Math.max(160, servL.length * 44)}px"><canvas id="ch-serv" role="img" aria-label="Quantidade por serviço"></canvas></div>
+          <div class="table-wrap"><table class="tbl"><thead><tr><th>Serviço</th><th class="r">Qtd</th><th class="r">Faturado</th></tr></thead>
+            <tbody>${servL.map(([k, s]) => html`<tr><td>${k}</td><td class="r">${s.qtd}</td><td class="r">${brl(s.fat)}</td></tr>`)}</tbody></table></div>` : vazio('—')}
+        </section>
+        <section class="card">
+          <h3>Por profissional</h3>
+          <div class="table-wrap"><table class="tbl"><thead><tr><th>Profissional</th><th class="r">Atend.</th><th class="r">Faturado</th><th class="r">Repasse</th><th class="r">Fica c/ você</th></tr></thead>
+            <tbody>${profL.map(([pid, p]) => html`<tr><td><i class="dot" style="background:${prof(pid)?.cor || '#999'}"></i> ${profNome(pid)}</td><td class="r">${p.at}</td><td class="r">${brl(p.fat)}</td><td class="r">${brl(p.rep)}</td><td class="r">${brl(p.fat - p.rep)}</td></tr>`)}</tbody></table></div>
+          <p class="small muted">“Faturado” considera só os serviços de cada profissional (sem deslocamento e desconto).</p>
+          <h3 class="mt">Formas de pagamento</h3>
+          <div class="rep-list">${Object.entries(formas).sort((p, q) => q[1] - p[1]).map(([k, val]) => html`<div class="res-l"><span>${k}</span><span>${brl(val)} <small class="muted">(${pct(fat ? (val / fat) * 100 : 0)})</small></span></div>`)}</div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h3>Melhores clientes no período</h3>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>#</th><th>Cliente</th><th class="r">Atendimentos</th><th class="r">Total</th></tr></thead>
+          <tbody>${cliL.map((c, i) => html`<tr><td>${i + 1}</td><td>${c.nome}</td><td class="r">${c.n}</td><td class="r">${brl(c.tot)}</td></tr>`)}</tbody></table></div>
+      </section>`);
+
+    const Chart = window.Chart;
+    Chart.defaults.font.family = 'Montserrat, system-ui, sans-serif';
+    Chart.defaults.color = '#6E625C';
+    Chart.defaults.animation.duration = 350;
+    const moeda = (n) => brl(n);
+    const tooltip = { backgroundColor: '#3A2E29', titleColor: '#fff', bodyColor: '#F3ECE6', padding: 10, cornerRadius: 8, displayColors: true, boxPadding: 4 };
+    charts.push(new Chart($('#ch-tempo', el), {
+      type: 'bar',
+      data: {
+        labels: serie.map((s) => s.label),
+        datasets: [
+          { label: 'Fica com você', data: serie.map((s) => s.liq), backgroundColor: COR_LIQ, borderColor: SURF, borderWidth: { top: 2 }, borderRadius: 0, borderSkipped: false, maxBarThickness: 46 },
+          { label: 'Repasses', data: serie.map((s) => s.rep), backgroundColor: COR_REP, borderColor: SURF, borderWidth: { bottom: 2 }, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: false, maxBarThickness: 46 },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { ...tooltip, callbacks: { label: (c) => ` ${c.dataset.label}: ${moeda(c.parsed.y)}`, footer: (it) => `Total: ${moeda(it.reduce((s, i) => s + i.parsed.y, 0))}` } },
+        },
+        scales: {
+          x: { stacked: true, grid: { display: false }, border: { color: '#E6DCD4' } },
+          y: { stacked: true, grid: { color: '#F1E9E3' }, border: { display: false }, ticks: { callback: (val) => `R$ ${Number(val).toLocaleString('pt-BR')}`, maxTicksLimit: 6 } },
+        },
+      },
+    }));
+    if (servL.length) {
+      charts.push(new Chart($('#ch-serv', el), {
+        type: 'bar',
+        data: { labels: servL.map(([k]) => k), datasets: [{ label: 'Quantidade', data: servL.map(([, s]) => s.qtd), backgroundColor: COR_LIQ, borderRadius: 4, borderSkipped: 'start', maxBarThickness: 22 }] },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: { label: (c) => ` ${c.parsed.x} realizado(s) · ${moeda(servL[c.dataIndex][1].fat)}` } } },
+          scales: { x: { grid: { color: '#F1E9E3' }, border: { display: false }, ticks: { precision: 0 } }, y: { grid: { display: false }, border: { color: '#E6DCD4' } } },
+        },
+      }));
+    }
+  }
+
+  $('#per', el).addEventListener('change', (e) => { per = e.target.value; $('#custom', el).classList.toggle('hide', per !== 'custom'); carregar(); });
+  $('#de', el).addEventListener('change', (e) => { if (e.target.value) { de = new Date(e.target.value + 'T00:00'); if (per === 'custom') carregar(); } });
+  $('#ate', el).addEventListener('change', (e) => { if (e.target.value) { ate = new Date(e.target.value + 'T00:00'); if (per === 'custom') carregar(); } });
+  $('#exp', el).addEventListener('click', () => {
+    const linhas = [['Data', 'Hora', 'Cliente', 'Telefone', 'Ocasião', 'Status', 'Local', 'Serviços', 'Profissionais', 'Serviços (R$)', 'Deslocamento (R$)', 'Desconto (R$)', 'Total (R$)', 'Repasses (R$)', 'Fica com você (R$)', 'Pagamento', 'Forma', 'Recebido (R$)']];
+    const n = (x) => x.toFixed(2).replace('.', ',');
+    dados.forEach((x) => {
+      const t = totais(x);
+      linhas.push([dataBR(x.inicio), new Date(x.inicio).toTimeString().slice(0, 5), x.cliente?.nome, x.cliente?.telefone, x.titulo, STATUS[x.status]?.nome, LOCAL[x.local_tipo],
+        (x.itens || []).map((i) => `${i.quantidade}x ${i.descricao}`).join(' | '), profsDoAgendamento(x).map(profNome).join(' | '),
+        n(t.servicos), n(t.deslocamento), n(t.desconto), n(t.total), n(t.repasses), n(t.liquido), PAGTO[x.pagamento_status], x.forma_pagamento, n(Number(x.valor_recebido || 0))]);
+    });
+    baixarArquivo(`relatorio-bru-polak-${toDateInput(new Date())}.csv`, csv(linhas), 'text/csv;charset=utf-8');
+  });
+
+  await carregar();
+  return () => charts.forEach((c) => c.destroy());
+}

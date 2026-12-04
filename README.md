@@ -1,0 +1,47 @@
+# Bru Polak · Sistema de gestão
+
+Sistema web (funciona no celular e no computador, e pode ser instalado como app)
+para a **Bru Polak – Maquiagem & Lash Design**.
+
+## O que tem
+- **Agenda** compartilhada (mês, semana, dia e lista), com cor por profissional e aviso de horário ocupado.
+- **Clientes**: endereço com busca por CEP, data de nascimento, telefone/WhatsApp, observações, localização no mapa e histórico.
+- **Serviços** com preço e duração (maquiagem, design de sobrancelha, com tintura, com henna, brow lamination, lash lifting).
+- **Parceiras**: cadastro, taxa da Bruna por serviço (padrão 20%), cor na agenda, chave Pix e acesso individual.
+- **Orçamentos** em imagem com a marca (profissional, valores separados, deslocamento, data, horário e local), prontos para mandar no WhatsApp.
+- **Roteiro do dia** no mapa: ordem dos atendimentos, km e tempo entre eles, aviso de horário apertado e rota completa no Google Maps/Waze.
+- **Deslocamento**: valor cobrado da cliente (com cálculo automático por km) e repasse de deslocamento para a parceira.
+- **Repasses**: quanto pagar a cada parceira, marcar como pago e enviar extrato.
+- **Relatórios**: faturamento, quanto fica com a Bruna, repasses, ticket médio, serviços mais feitos, desempenho por profissional, melhores clientes, formas de pagamento e exportação para planilha.
+- **Backup** completo em um clique (Configurações).
+
+## Quem vê o quê
+| | Bruna (admin) | Parceira |
+|---|---|---|
+| Agenda | Todos os atendimentos | Só os dela |
+| Valor cobrado da cliente, desconto, taxa | Sim | **Nunca** |
+| Valor a receber | Todos | Só o dela |
+| Clientes, serviços, relatórios, configurações | Sim | Não |
+
+Essa separação é garantida **no banco de dados** (regras RLS e funções que só devolvem
+os campos permitidos), não apenas escondida na tela.
+
+## Segurança do acesso
+- Cada pessoa tem o próprio login. Senhas ficam no Supabase Auth (criptografadas), nunca no sistema.
+- Senha forte obrigatória: mínimo 10 caracteres com maiúscula, minúscula, número e símbolo.
+- Ninguém cria conta sozinho: a administradora gera um **código de convite** (uso único, vale 7 dias).
+- Esqueceu a senha? A administradora usa **Resetar senha** e manda um novo convite.
+- Parceira desativada perde o acesso na hora.
+
+## Hospedagem gratuita
+- **Site**: GitHub Pages.
+- **Banco de dados e logins**: Supabase (plano gratuito).
+- O plano gratuito do Supabase pausa o banco após 7 dias sem uso; o robô em
+  `.github/workflows/keepalive.yml` acessa o banco a cada 2 dias para evitar isso.
+  Se mesmo assim pausar, entre em supabase.com → projeto → **Restore**.
+- Faça um **backup mensal** em Configurações → Baixar backup.
+
+## Arquivos
+- `banco-de-dados.sql`: estrutura completa do banco (tabelas, regras de acesso, funções).
+- `config.js`: endereço do banco (a chave "anon" é pública por natureza).
+- Demais arquivos: o app (HTML/CSS/JS puro, sem build), bibliotecas incluídas localmente.
