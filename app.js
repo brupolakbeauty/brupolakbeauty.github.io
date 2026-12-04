@@ -260,7 +260,24 @@ async function boot() {
   try { await iniciarSessao(); } catch (e) { console.error(e); telaLogin(); }
 }
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+  const tinhaVersao = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    // procura atualização ao voltar para o app e a cada 30 minutos
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => {});
+  // Versão nova publicada: recarrega sozinho (ou avisa, se houver uma janela aberta para não perder o que foi digitado)
+  let atualizando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!tinhaVersao || atualizando) return;
+    atualizando = true;
+    if (!document.querySelector('.modal-wrap')) { location.reload(); return; }
+    const b = document.createElement('div');
+    b.className = 'update-bar';
+    b.innerHTML = '<span>Nova versão do sistema disponível.</span> <button class="btn btn-primary btn-sm" type="button">Atualizar</button>';
+    b.querySelector('button').addEventListener('click', () => location.reload());
+    document.body.appendChild(b);
+  });
 }
 boot();

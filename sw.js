@@ -1,5 +1,5 @@
 // Service worker: funciona offline para a "casca" do app; dados sempre vêm do servidor.
-const CACHE = 'brupolak-v6';
+const CACHE = 'brupolak-v7';
 const ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'api.js', 'ui.js', 'state.js', 'config.js', 'geo.js',
   'agendamento-form.js', 'orcamento-img.js', 'comprovante.js', 'instalar.js', 'mensagens.js', 'relatorio-inativas.js',
@@ -20,8 +20,12 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Sempre confere no servidor se há versão nova (o GitHub Pages deixa arquivos em cache por 10 min)
+  const req = e.request.mode === 'navigate'
+    ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : new Request(e.request, { cache: 'no-cache' });
   e.respondWith(
-    fetch(e.request).then((r) => {
+    fetch(req).then((r) => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); }
       return r;
     }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))

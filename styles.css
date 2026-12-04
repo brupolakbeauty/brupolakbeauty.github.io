@@ -636,3 +636,5 @@ code.var { background: var(--surface-2); border-radius: 6px; padding: .05em .35e
   .checks-in { flex-direction: column; gap: .5rem; }
   .tbl-in .sel-td { justify-content: flex-start; gap: .8rem; }
 }
+
+.update-bar { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 300; display: flex; align-items: center; gap: .8rem; background: var(--ink); color: #FBF3EE; padding: .55rem .6rem .55rem 1rem; border-radius: 999px; box-shadow: var(--shadow); font-size: .88rem; max-width: calc(100vw - 24px); }
