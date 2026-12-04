@@ -126,7 +126,17 @@ function telaLogin(aba = 'entrar') {
     if (!senhaForte(d.senha, d.email)) { err.textContent = 'A senha ainda não atende a todos os requisitos.'; return; }
     if (d.senha !== d.senha2) { err.textContent = 'As senhas não conferem.'; return; }
     const b = $('button[type=submit]', fP); carregando(b, true, 'Criando acesso…');
-    try { await api.primeiroAcesso(d.email.toLowerCase(), d.codigo, d.senha); toast('Acesso criado. Bem-vinda!'); await iniciarSessao(); }
+    try {
+      const r = await api.primeiroAcesso(d.email.toLowerCase(), d.codigo, d.senha);
+      if (r.pendenteConfirmacao) {
+        render(fP, html`<div class="center"><h3>Quase lá! ✨</h3>
+          <p>Enviamos um link de confirmação para <strong>${d.email}</strong>. Abra o e-mail, toque no link e depois volte aqui para entrar com a sua senha.</p>
+          <button type="button" class="btn btn-primary btn-block" id="ir-entrar">Ir para Entrar</button></div>`);
+        $('#ir-entrar').addEventListener('click', () => telaLogin('entrar'));
+        return;
+      }
+      toast('Acesso criado. Bem-vinda!'); await iniciarSessao();
+    }
     catch (ex) { err.textContent = msgErro(ex); carregando(b, false); }
   });
 }

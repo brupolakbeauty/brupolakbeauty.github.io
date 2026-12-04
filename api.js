@@ -32,12 +32,12 @@ export const api = {
   aoMudarSessao(cb) { sb.auth.onAuthStateChange((ev, s) => cb(ev, s)); },
   async entrar(email, senha) { return chk(await sb.auth.signInWithPassword({ email, password: senha })); },
   async primeiroAcesso(email, codigo, senha) {
-    const r = chk(await sb.auth.signUp({ email, password: senha, options: { data: { codigo_convite: codigo } } }));
-    if (!r.session) {
-      // Se a confirmação por e-mail estiver ligada no Supabase, faz login direto
-      return chk(await sb.auth.signInWithPassword({ email, password: senha }));
-    }
-    return r;
+    const r = chk(await sb.auth.signUp({
+      email, password: senha,
+      options: { data: { codigo_convite: codigo }, emailRedirectTo: location.origin + location.pathname },
+    }));
+    // Com a confirmação por e-mail ligada no Supabase, não há sessão até a pessoa clicar no link
+    return { ...r, pendenteConfirmacao: !r.session };
   },
   async sair() { await sb.auth.signOut(); },
   async alterarSenha(nova) { return chk(await sb.auth.updateUser({ password: nova })); },

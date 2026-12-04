@@ -262,6 +262,8 @@ export function msgErro(e) {
   if (/Database error saving new user|convite_invalido/i.test(m)) return 'Código de convite inválido ou expirado, ou e-mail diferente do cadastrado pela administradora.';
   if (/already registered|already been registered|user_already_exists/i.test(m)) return 'Este e-mail já possui acesso. Use a opção "Entrar".';
   if (/weak|password should|Password is known/i.test(m)) return 'Senha fraca: use no mínimo 10 caracteres com letra maiúscula, minúscula, número e símbolo.';
+  if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail: abra o link que enviamos para você e depois entre novamente.';
+  if (/not authorized|email_address_not_authorized|sending confirmation/i.test(m)) return 'Não foi possível enviar o e-mail de confirmação para este endereço. Avise a administradora.';
   if (/rate limit|too many|security purposes/i.test(m)) return 'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.';
   if (/precisa_existir_admin/.test(m)) return 'O sistema precisa ter pelo menos uma administradora ativa.';
   if (/nao_pode_resetar_proprio_acesso/.test(m)) return 'Você não pode resetar o seu próprio acesso. Use "Alterar senha".';
