@@ -5,7 +5,7 @@ import { html, render, $, $$, icon, modal, brl, horaBR, dataLonga, statusBadge, 
 import { linkMaps, linkWaze } from './geo.js';
 
 export default async function (el) {
-  const mobile = window.matchMedia('(max-width: 760px)').matches;
+  const mobile = window.matchMedia('(max-width: 47.5em)').matches;
   const ocultos = new Set();
   let verOrc = true;
   let verCanc = false;
