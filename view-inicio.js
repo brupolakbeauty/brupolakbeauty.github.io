@@ -31,8 +31,7 @@ async function admin(el) {
   const agHoje = proximos.filter((a) => a.status !== 'cancelado' && a.status !== 'orcamento' && new Date(a.inicio) <= fimDia(hoje));
   const agProx = proximos.filter((a) => a.status !== 'cancelado' && a.status !== 'orcamento' && new Date(a.inicio) > fimDia(hoje));
   const m = hoje.getMonth() + 1;
-  const anivs = clientes.filter((c) => c.data_nascimento && Number(c.data_nascimento.slice(5, 7)) === m)
-    .sort((a, b) => a.data_nascimento.slice(8).localeCompare(b.data_nascimento.slice(8)));
+  const anivs = clientes.filter((c) => c.aniversario_mes === m).sort((a, b) => a.aniversario_dia - b.aniversario_dia);
   const orcAbertos = orcs.filter((o) => new Date(o.fim) >= inicioDia(hoje));
 
   render(el, html`
@@ -65,7 +64,7 @@ async function admin(el) {
         <div class="sec-head"><h3>${icon('cake')} Aniversariantes do mês</h3></div>
         ${anivs.length ? html`<ul class="mini-list">${anivs.slice(0, 8).map((c) => {
           const wa = waLink(c.telefone, `Feliz aniversário, ${c.nome.split(' ')[0]}! 🎉✨ Que seu dia seja lindo! Um beijo da ${state.config?.nome_marca || 'Bru Polak'}.`);
-          return html`<li class="row"><span><strong>${c.nome}</strong><small class="muted">${aniversario(c.data_nascimento)}</small></span>
+          return html`<li class="row"><span><strong>${c.nome}</strong><small class="muted">${aniversario(c)}</small></span>
             ${wa ? html`<a class="btn btn-ghost btn-sm" href="${wa}" target="_blank" rel="noopener">${icon('whatsapp')} Parabéns</a>` : ''}</li>`;
         })}</ul>` : vazio('Nenhum aniversário este mês.')}
       </section>

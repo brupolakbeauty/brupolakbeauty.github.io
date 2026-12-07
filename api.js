@@ -5,7 +5,7 @@ let sb = null;
 const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const chk = ({ data, error }) => { if (error) throw error; return data; };
 
-const SEL_AG = `*, cliente:clientes(id,nome,telefone,email,data_nascimento,cep,logradouro,numero,complemento,bairro,cidade,uf,referencia,lat,lng),
+const SEL_AG = `*, cliente:clientes(id,nome,telefone,email,data_nascimento,aniversario_dia,aniversario_mes,cep,logradouro,numero,complemento,bairro,cidade,uf,referencia,lat,lng),
   itens:agendamento_itens(*), equipe:agendamento_equipe(*)`;
 
 async function todos(qFactory, passo = 1000) {

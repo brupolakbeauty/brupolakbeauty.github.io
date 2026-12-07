@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { state, totais, profNome } from './state.js';
 import {
   html, render, $, $$, icon, toast, msgErro, modal, confirmar, lerForm, carregando, debounce, vazio,
-  telefoneBR, waLink, mascaraTelefone, aniversario, idade, dataBR, horaBR, brl, statusBadge, soDigitos,
+  telefoneBR, waLink, mascaraTelefone, aniversario, aniversarioLongo, diasNoMes, MESES, cap, dataBR, horaBR, brl, statusBadge, soDigitos,
 } from './ui.js';
 import { buscarCep, geocodificar, criarMapa, marcador, enderecoCliente, linkMaps } from './geo.js';
 
@@ -39,22 +39,21 @@ async function lista(el) {
       || c.nome.toLowerCase().includes(f)
       || (fd.length >= 3 && soDigitos(c.telefone).includes(fd))
       || (c.bairro || '').toLowerCase().includes(f));
-    if (soAniv) l = l.filter((c) => c.data_nascimento && Number(c.data_nascimento.slice(5, 7)) === mesAtual)
-      .sort((a, b) => a.data_nascimento.slice(8).localeCompare(b.data_nascimento.slice(8)));
+    if (soAniv) l = l.filter((c) => c.aniversario_mes === mesAtual).sort((a, b) => a.aniversario_dia - b.aniversario_dia);
     $('#cli-count').textContent = `${clientes.length} cadastrada${clientes.length === 1 ? '' : 's'}`;
     if (!l.length) {
       render($('#lista'), vazio(clientes.length ? 'Nenhuma cliente encontrada.' : 'Nenhuma cliente cadastrada ainda.'));
       return;
     }
     render($('#lista'), l.map((c) => {
-      const anivMes = c.data_nascimento && Number(c.data_nascimento.slice(5, 7)) === mesAtual;
+      const anivMes = c.aniversario_mes === mesAtual;
       return html`
         <a class="card card-link cli-card" href="#/clientes/${c.id}">
           <div class="cli-top">
             <span class="avatar soft">${c.nome.charAt(0).toUpperCase()}</span>
             <div class="grow"><strong>${c.nome}</strong>
               <small class="muted">${telefoneBR(c.telefone) || 'sem telefone'}</small></div>
-            ${anivMes ? html`<span class="badge st-aniv" title="Aniversário">${icon('cake')} ${aniversario(c.data_nascimento)}</span>` : ''}
+            ${anivMes ? html`<span class="badge st-aniv" title="Aniversário">${icon('cake')} ${aniversario(c)}</span>` : ''}
           </div>
           <small class="muted">${icon('pin')} ${[c.bairro, c.cidade].filter(Boolean).join(' · ') || 'Endereço não informado'}</small>
         </a>`;
@@ -75,7 +74,6 @@ async function detalhe(el, id) {
   const validos = hist.filter((a) => !['cancelado', 'orcamento'].includes(a.status));
   const gasto = validos.reduce((s, a) => s + totais(a).total, 0);
   const ultimo = validos.find((a) => new Date(a.inicio) <= new Date());
-  const id_ = idade(c.data_nascimento);
   const tel = telefoneBR(c.telefone);
   const wa = waLink(c.telefone, `Olá, ${c.nome.split(' ')[0]}! Tudo bem?`);
 
@@ -100,7 +98,7 @@ async function detalhe(el, id) {
       <section class="card">
         <h3>Dados</h3>
         <dl class="dl">
-          <dt>Aniversário</dt><dd>${c.data_nascimento ? html`${dataBR(c.data_nascimento + 'T12:00')} ${id_ != null ? html`<span class="muted">(${id_} anos)</span>` : ''}` : '—'}</dd>
+          <dt>Aniversário</dt><dd>${aniversarioLongo(c) || '—'}</dd>
           <dt>E-mail</dt><dd>${c.email || '—'}</dd>
           <dt>Endereço</dt><dd>${enderecoCliente(c) || '—'}${c.cep ? html`<br><span class="muted">CEP ${c.cep}</span>` : ''}</dd>
           <dt>Referência</dt><dd>${c.referencia || '—'}</dd>
@@ -162,7 +160,11 @@ export function abrirCliente(cli = null) {
           <div class="grid-form">
             <label class="fld span-2"><span>Nome completo *</span><input name="nome" required value="${c.nome || ''}" autocomplete="off"></label>
             <label class="fld"><span>Telefone / WhatsApp</span><input name="telefone" inputmode="tel" value="${telefoneBR(c.telefone) || ''}" placeholder="(41) 99999-9999"></label>
-            <label class="fld"><span>Data de nascimento</span><input name="data_nascimento" type="date" value="${c.data_nascimento || ''}"></label>
+            <div class="fld"><span id="lbl-aniv">Aniversário</span>
+              <div class="aniv-sel" role="group" aria-labelledby="lbl-aniv">
+                <select name="aniversario_dia" aria-label="Dia do aniversário"><option value="">Dia</option>${Array.from({ length: 31 }, (_, i) => i + 1).map((d) => html`<option value="${d}" ${c.aniversario_dia === d ? 'selected' : ''}>${d}</option>`)}</select>
+                <select name="aniversario_mes" aria-label="Mês do aniversário"><option value="">Mês</option>${MESES.map((nm, i) => html`<option value="${i + 1}" ${c.aniversario_mes === i + 1 ? 'selected' : ''}>${nm.charAt(0).toUpperCase() + nm.slice(1)}</option>`)}</select>
+              </div></div>
             <label class="fld"><span>E-mail</span><input name="email" type="email" value="${c.email || ''}"></label>
             <label class="fld"><span>Instagram</span><input name="instagram" value="${c.instagram || ''}" placeholder="@cliente"></label>
           </div>
@@ -241,6 +243,16 @@ export function abrirCliente(cli = null) {
       const d = lerForm(f);
       const err = $('.form-erro', f);
       if (!d.nome) { err.textContent = 'Informe o nome da cliente.'; f.nome.focus(); return; }
+      // aniversário: dia e mês juntos (sem ano)
+      d.aniversario_dia = d.aniversario_dia ? Number(d.aniversario_dia) : null;
+      d.aniversario_mes = d.aniversario_mes ? Number(d.aniversario_mes) : null;
+      if (!d.aniversario_dia !== !d.aniversario_mes) { err.textContent = 'Informe o dia e o mês do aniversário (ou deixe os dois em branco).'; (d.aniversario_dia ? f.aniversario_mes : f.aniversario_dia).focus(); return; }
+      if (d.aniversario_dia > diasNoMes(d.aniversario_mes)) { err.textContent = `${cap(MESES[d.aniversario_mes - 1])} não tem dia ${d.aniversario_dia}.`; f.aniversario_dia.focus(); return; }
+      // data de nascimento antiga (com ano): continua guardada se bate com o aniversário; se mudou, deixa de valer
+      if (c.data_nascimento) {
+        const [, mm, dd] = c.data_nascimento.split('-').map(Number);
+        if (mm !== d.aniversario_mes || dd !== d.aniversario_dia) d.data_nascimento = null;
+      }
       d.telefone = soDigitos(d.telefone) || null;
       d.lat = lat; d.lng = lng;
       if (cli?.id) d.id = cli.id;

@@ -692,3 +692,4 @@ code.var { background: var(--surface-2); border-radius: 6px; padding: .05em .35e
 .custo-mini .ico { width: 13px; height: 13px; vertical-align: -2px; margin-right: .2rem; }
 .nota-lucro { margin: -.4rem 0 1rem; }
 .tbl-serv td:first-child .badge { margin-left: .3rem; }
+.aniv-sel { display: grid; grid-template-columns: minmax(4.6rem, 6rem) minmax(0, 1fr); gap: .5rem; }

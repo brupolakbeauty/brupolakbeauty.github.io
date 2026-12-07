@@ -46,12 +46,16 @@ export const mesAno = (d) => cap(fMes.format(D(d)));
 export const mesCurto = (d) => fMesCurto.format(D(d)).replace('.', '');
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-/** Data de aniversário (yyyy-mm-dd) → "10/05" sem problema de fuso */
-export function aniversario(dn) {
-  if (!dn) return '';
-  const [, m, d] = dn.split('-');
-  return `${d}/${m}`;
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** Aniversário da cliente (dia e mês, sem ano) → "10/05" */
+export function aniversario(c) {
+  if (!c?.aniversario_dia || !c?.aniversario_mes) return '';
+  return `${String(c.aniversario_dia).padStart(2, '0')}/${String(c.aniversario_mes).padStart(2, '0')}`;
 }
+/** Aniversário por extenso → "10 de maio" */
+export const aniversarioLongo = (c) => (c?.aniversario_dia && c?.aniversario_mes ? `${c.aniversario_dia} de ${MESES[c.aniversario_mes - 1]}` : '');
+/** Maior dia possível no mês (fevereiro aceita 29) */
+export const diasNoMes = (m) => (m === 2 ? 29 : [4, 6, 9, 11].includes(m) ? 30 : 31);
 export function idade(dn) {
   if (!dn) return null;
   const [y, m, d] = dn.split('-').map(Number);

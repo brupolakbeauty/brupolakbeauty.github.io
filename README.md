@@ -51,5 +51,6 @@ os campos permitidos), não apenas escondida na tela.
 - `migracao-002.sql`: atualização aplicada em 04/12/2026 (contato da cliente oculto + comprovantes).
 - `migracao-003.sql`: modelos de mensagem e histórico de envios pelo WhatsApp.
 - `migracao-004.sql`: produtos e ficha de custo por serviço; custo de material registrado em cada atendimento (aplicada em 07/12/2026, somente acréscimos).
+- `migracao-005.sql`: aniversário da cliente só com dia e mês (sem ano); copia dia/mês das datas já cadastradas, que continuam guardadas (aplicada em 07/12/2026, somente acréscimos).
 - `config.js`: endereço do banco (a chave "anon" é pública por natureza).
 - Demais arquivos: o app (HTML/CSS/JS puro, sem build), bibliotecas incluídas localmente.
