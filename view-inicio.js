@@ -1,6 +1,7 @@
 // view-inicio.js — painel inicial
 import { api } from './api.js';
 import { state, totais, profNome, profCor, profsDoAgendamento, repasseDe } from './state.js';
+import { carregarCustosSeguro, materialAgendamento } from './custos.js';
 import {
   html, render, $, $$, icon, brl, horaBR, dataCurta, dataLonga, inicioDia, fimDia, addDias, inicioMes, fimMes,
   waLink, aniversario, statusBadge, vazio, resumoItens,
@@ -15,15 +16,16 @@ export default async function (el) {
 
 async function admin(el) {
   const hoje = new Date();
-  const [mes, proximos, orcs, clientes] = await Promise.all([
+  const [mes, proximos, orcs, clientes, custos] = await Promise.all([
     api.agendamentos(inicioMes(hoje), fimMes(hoje)),
     api.agendamentos(inicioDia(hoje), fimDia(addDias(hoje, 7))),
     api.orcamentos(),
     api.clientes(),
+    carregarCustosSeguro(),
   ]);
   const validos = mes.filter((a) => !['cancelado', 'orcamento'].includes(a.status));
   const fat = validos.reduce((s, a) => s + totais(a).total, 0);
-  const liq = validos.reduce((s, a) => s + totais(a).liquido, 0);
+  const liq = validos.reduce((s, a) => s + totais(a).liquido - (custos ? materialAgendamento(a) : 0), 0);
   const pend = validos.reduce((s, a) => s + (a.equipe || []).filter((e) => !e.repasse_pago)
     .reduce((x, e) => x + repasseDe(a, e.profissional_id).total, 0), 0);
   const agHoje = proximos.filter((a) => a.status !== 'cancelado' && a.status !== 'orcamento' && new Date(a.inicio) <= fimDia(hoje));
@@ -40,7 +42,7 @@ async function admin(el) {
     </div>
     <div class="stats">
       <a class="stat" href="#/relatorios"><small>Faturamento do mês</small><strong>${brl(fat)}</strong></a>
-      <a class="stat accent" href="#/relatorios"><small>Fica com você</small><strong>${brl(liq)}</strong></a>
+      <a class="stat accent" href="#/relatorios"><small>Lucro líquido do mês</small><strong>${brl(liq)}</strong></a>
       <a class="stat" href="#/agenda"><small>Atendimentos no mês</small><strong>${validos.length}</strong></a>
       <a class="stat" href="#/repasses"><small>Repasses a pagar</small><strong>${brl(pend)}</strong></a>
     </div>

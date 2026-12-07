@@ -87,6 +87,31 @@ export const api = {
   },
   async excluirServico(id) { return chk(await sb.from('servicos').delete().eq('id', id)); },
 
+  // ---------- Produtos e custo por serviço (admin) ----------
+  async produtos() { return chk(await sb.from('produtos').select('*').order('nome')); },
+  async salvarProduto(p) {
+    const { id, created_at, updated_at, ...d } = p;
+    if (id) return chk(await sb.from('produtos').update(d).eq('id', id).select().single());
+    return chk(await sb.from('produtos').insert(d).select().single());
+  },
+  async excluirProduto(id) { return chk(await sb.from('produtos').delete().eq('id', id)); },
+  async fichas() { return chk(await sb.from('servico_produtos').select('*')); },
+  async salvarFicha(servicoId, linhas, custoExtra) {
+    if (linhas.length) {
+      chk(await sb.from('servico_produtos').upsert(
+        linhas.map((l) => ({ servico_id: servicoId, produto_id: l.produto_id, quantidade: l.quantidade })),
+        { onConflict: 'servico_id,produto_id' }));
+    }
+    let del = sb.from('servico_produtos').delete().eq('servico_id', servicoId);
+    if (linhas.length) del = del.not('produto_id', 'in', `(${linhas.map((l) => l.produto_id).join(',')})`);
+    chk(await del);
+    chk(await sb.from('servicos').update({ custo_extra: custoExtra }).eq('id', servicoId));
+  },
+  /** Faz os atendimentos já registrados deste serviço usarem o custo atual da ficha */
+  async limparCustosRegistrados(servicoId) {
+    chk(await sb.from('agendamento_itens').update({ custo_unitario: null }).eq('servico_id', servicoId).not('custo_unitario', 'is', null));
+  },
+
   // ---------- Agendamentos (admin) ----------
   async agendamentos(inicio, fim) {
     return todos(() => sb.from('agendamentos').select(SEL_AG)
@@ -156,14 +181,14 @@ export const api = {
 
   // ---------- Backup ----------
   async exportarTudo() {
-    const tabelas = ['configuracoes', 'profissionais', 'clientes', 'servicos', 'agendamentos', 'agendamento_itens', 'agendamento_equipe', 'mensagens_modelos', 'mensagens_enviadas'];
+    const tabelas = ['configuracoes', 'profissionais', 'clientes', 'servicos', 'agendamentos', 'agendamento_itens', 'agendamento_equipe', 'mensagens_modelos', 'mensagens_enviadas', 'produtos', 'servico_produtos'];
     const out = { exportado_em: new Date().toISOString() };
     for (const t of tabelas) {
       out[t] = await todos(() => {
         const q = sb.from(t).select(t === 'profissionais'
           ? 'id,nome,email,telefone,especialidades,papel,taxa_percentual,cor,chave_pix,observacoes,ativo,created_at'
           : '*');
-        return q.order(t === 'agendamento_equipe' ? 'agendamento_id' : 'id');
+        return q.order({ agendamento_equipe: 'agendamento_id', servico_produtos: 'servico_id' }[t] || 'id');
       });
     }
     return out;

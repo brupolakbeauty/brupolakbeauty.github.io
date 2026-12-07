@@ -1,6 +1,7 @@
 // agendamento-form.js — criar/editar agendamento ou orçamento (somente admin)
 import { api } from './api.js';
 import { state, prof, profNome, profsAtivos, totais, servico } from './state.js';
+import { carregarCustosSeguro, materialAgendamento } from './custos.js';
 import {
   html, render, raw, $, $$, icon, toast, msgErro, modal, confirmar, lerForm, carregando, debounce,
   brl, num, round2, toDateInput, toTimeInput, fromInputs, inicioDia, fimDia, telefoneBR, waLink,
@@ -34,6 +35,7 @@ export async function abrirAgendamento(opts = {}) {
   let lat = ag?.lat ?? null;
   let lng = ag?.lng ?? null;
   let fimManual = !!ag;
+  let custosProntos = false;   // custo de material (produtos e fichas) carregado e definido
   if (!itens.length) itens.push(novoItem(admin));
 
   function novoItem(p) {
@@ -245,6 +247,7 @@ export async function abrirAgendamento(opts = {}) {
       it.servico_id = e.target.value;
       const s = servico(it.servico_id);
       if (s) { it.descricao = s.nome; it.valor_unitario = Number(s.preco) || 0; } else it.descricao = '';
+      it.custo_unitario = null;   // serviço trocado: vale o custo atual da ficha
       it._manual = false; atualizaRepasse(it); desenhaItens(); ajustaFim();
       return;
     }
@@ -323,14 +326,18 @@ export async function abrirAgendamento(opts = {}) {
     };
   }
   function recalcular() {
-    const t = totais(montarParcial());
+    const parcial = montarParcial();
+    const t = totais(parcial);
+    const mat = custosProntos ? materialAgendamento(parcial) : 0;
     render($('#resumo', m.el), html`
       <div class="res-l"><span>Serviços</span><span>${brl(t.servicos)}</span></div>
       <div class="res-l"><span>Deslocamento</span><span>${brl(t.deslocamento)}</span></div>
       ${t.desconto ? html`<div class="res-l"><span>Desconto</span><span>− ${brl(t.desconto)}</span></div>` : ''}
       <div class="res-l total"><span>Total da cliente</span><span>${brl(t.total)}</span></div>
       <div class="res-l"><span>Repasses às parceiras</span><span>− ${brl(t.repasses)}</span></div>
-      <div class="res-l liq"><span>Fica com você</span><span>${brl(t.liquido)}</span></div>`);
+      ${custosProntos ? html`<div class="res-l"><span>Material (estimado)</span><span>− ${brl(mat)}</span></div>
+        <div class="res-l liq"><span>Lucro líquido</span><span>${brl(t.liquido - mat)}</span></div>`
+        : html`<div class="res-l liq"><span>Fica com você</span><span>${brl(t.liquido)}</span></div>`}`);
   }
   f.valor_deslocamento.addEventListener('input', recalcular);
   f.desconto.addEventListener('input', recalcular);
@@ -448,6 +455,11 @@ export async function abrirAgendamento(opts = {}) {
   });
 
   desenhaItens();
+  carregarCustosSeguro().then((c) => {
+    if (!c) return;
+    custosProntos = c.fichas.length > 0 || state.servicos.some((x) => Number(x.custo_extra) > 0);
+    if (custosProntos && document.body.contains(m.el)) recalcular();
+  });
   mostraDuracao();
   if (!ag) ajustaFim();
   verificarConflitos();

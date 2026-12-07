@@ -5,9 +5,11 @@ import {
   html, render, $, $$, icon, brl, pct, dataBR, inicioMes, fimMes, inicioDia, fimDia, addDias, mesCurto, toDateInput,
   csv, baixarArquivo, vazio, PAGTO, STATUS, LOCAL,
 } from './ui.js';
+import { carregarCustos, materialAgendamento, materialItem, itemSemFicha, contaMaterial } from './custos.js';
 
 // Paleta validada (contraste, daltonismo e separação) para os gráficos
-const COR_LIQ = '#9E4466';   // fica com você
+const COR_LIQ = '#9E4466';   // lucro líquido
+const COR_MAT = '#3567B5';   // custo de material
 const COR_REP = '#C0852C';   // repasses
 const SURF = '#FFFDFB';
 
@@ -56,19 +58,24 @@ export default async function (el, params = []) {
     const [a, b] = intervalo(per, de, ate);
     render($('#rel', el), html`<div class="loading-view"><span class="spinner"></span></div>`);
     charts.forEach((c) => c.destroy()); charts = [];
-    const [ags, clientes] = await Promise.all([api.agendamentos(a, b), api.clientes()]);
+    const [ags, clientes, custos] = await Promise.all([api.agendamentos(a, b), api.clientes(), carregarCustos(true).catch(() => null)]);
     dados = ags;
-    desenhar(ags, clientes, a, b);
+    desenhar(ags, clientes, a, b, custos);
   }
 
-  function desenhar(ags, clientes, a, b) {
+  function desenhar(ags, clientes, a, b, custos) {
     const v = ags.filter((x) => !['cancelado', 'orcamento'].includes(x.status));
     const canc = ags.filter((x) => x.status === 'cancelado').length;
     const orc = ags.filter((x) => x.status === 'orcamento');
-    const T = v.map((x) => ({ x, t: totais(x) }));
+    const T = v.map((x) => { const t = totais(x); const mat = materialAgendamento(x); return { x, t: { ...t, material: mat, lucro: t.liquido - mat } }; });
     const soma = (f) => T.reduce((s, o) => s + f(o), 0);
     const fat = soma((o) => o.t.total);
     const liq = soma((o) => o.t.liquido);
+    const mat = soma((o) => o.t.material);
+    const lucro = liq - mat;
+    const temCustos = !!custos && (custos.fichas.length > 0 || state.servicos.some((s) => Number(s.custo_extra) > 0));
+    const semFicha = new Map();
+    v.forEach((x) => (x.itens || []).forEach((i) => { if (itemSemFicha(i)) semFicha.set(i.servico_id, i.descricao); }));
     const rep = soma((o) => o.t.repasses);
     const desl = soma((o) => o.t.deslocamento);
     const desc = soma((o) => o.t.desconto);
@@ -88,16 +95,17 @@ export default async function (el, params = []) {
     const buckets = new Map();
     for (let d = new Date(a); d <= b; d = porSemana ? addDias(d, 7) : new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
       const k = chave(d);
-      if (!buckets.has(k)) buckets.set(k, { liq: 0, rep: 0, n: 0, label: porSemana ? `sem. ${k.slice(8)}/${k.slice(5, 7)}` : mesCurto(new Date(d.getFullYear(), d.getMonth(), 1)) });
+      if (!buckets.has(k)) buckets.set(k, { lucro: 0, mat: 0, rep: 0, n: 0, label: porSemana ? `sem. ${k.slice(8)}/${k.slice(5, 7)}` : mesCurto(new Date(d.getFullYear(), d.getMonth(), 1)) });
     }
-    T.forEach(({ x, t }) => { const k = chave(x.inicio); const bk = buckets.get(k); if (bk) { bk.liq += t.liquido; bk.rep += t.repasses; bk.n++; } });
+    T.forEach(({ x, t }) => { const k = chave(x.inicio); const bk = buckets.get(k); if (bk) { bk.lucro += t.lucro; bk.mat += t.material; bk.rep += t.repasses; bk.n++; } });
     const serie = [...buckets.values()];
 
     // serviços
     const serv = {};
     v.forEach((x) => (x.itens || []).forEach((i) => {
-      const s = serv[i.descricao] || (serv[i.descricao] = { qtd: 0, fat: 0 });
+      const s = serv[i.descricao] || (serv[i.descricao] = { qtd: 0, qtdMat: 0, fat: 0, rep: 0, mat: 0, semFicha: false });
       s.qtd += Number(i.quantidade); s.fat += Number(i.quantidade) * Number(i.valor_unitario);
+      s.rep += Number(i.valor_repasse) || 0; s.mat += materialItem(i); if (contaMaterial(i)) s.qtdMat += Number(i.quantidade); if (itemSemFicha(i)) s.semFicha = true;
     }));
     const servL = Object.entries(serv).sort((p, q) => q[1].qtd - p[1].qtd);
 
@@ -106,9 +114,9 @@ export default async function (el, params = []) {
     v.forEach((x) => {
       profsDoAgendamento(x).forEach((pid) => {
         const r = repasseDe(x, pid);
-        const p = profs[pid] || (profs[pid] = { at: 0, serv: 0, fat: 0, rep: 0 });
+        const p = profs[pid] || (profs[pid] = { at: 0, serv: 0, fat: 0, rep: 0, mat: 0 });
         p.at++;
-        r.itens.forEach((i) => { p.serv += Number(i.quantidade); p.fat += Number(i.quantidade) * Number(i.valor_unitario); });
+        r.itens.forEach((i) => { p.serv += Number(i.quantidade); p.fat += Number(i.quantidade) * Number(i.valor_unitario); p.mat += materialItem(i); });
         p.rep += prof(pid)?.papel === 'admin' ? 0 : r.total;
       });
     });
@@ -125,14 +133,20 @@ export default async function (el, params = []) {
     v.forEach((x) => { const k = x.forma_pagamento || 'Não informado'; formas[k] = (formas[k] || 0) + totais(x).total; });
 
     render($('#rel', el), html`
-      <div class="stats stats-6">
+      <div class="stats">
         <div class="stat"><small>Faturamento</small><strong>${brl(fat)}</strong></div>
-        <div class="stat accent"><small>Fica com você</small><strong>${brl(liq)}</strong></div>
         <div class="stat"><small>Repasses às parceiras</small><strong>${brl(rep)}</strong></div>
+        <div class="stat"><small>Custo de material</small><strong>${brl(mat)}</strong></div>
+        <div class="stat accent"><small>Lucro líquido</small><strong>${brl(lucro)}</strong></div>
         <div class="stat"><small>Atendimentos</small><strong>${v.length}</strong></div>
         <div class="stat"><small>Ticket médio</small><strong>${brl(v.length ? fat / v.length : 0)}</strong></div>
+        <div class="stat"><small>Margem líquida</small><strong>${fat > 0 ? pct((lucro / fat) * 100) : '—'}</strong></div>
         <div class="stat"><small>A receber de clientes</small><strong>${brl(Math.max(fat - recebido, 0))}</strong></div>
       </div>
+      ${!temCustos ? html`<div class="alert">${icon('box')}<div><strong>O lucro ainda não desconta o material</strong>
+          <div class="small">Cadastre seus produtos e quanto cada serviço usa: o lucro líquido passa a descontar o custo de material. <a href="#/produtos">Produtos e custos</a></div></div></div>`
+        : semFicha.size ? html`<div class="alert alert-warn">${icon('box')}<div><strong>Serviços sem custo de material definido</strong>
+          <div class="small">${[...semFicha.values()].join(', ')}. O lucro desses serviços está sem o desconto do material. <a href="#/produtos/custos">Definir custo</a></div></div></div>` : ''}
       <div class="mini-stats">
         <span>Deslocamentos cobrados: <strong>${brl(desl)}</strong></span>
         <span>Descontos: <strong>${brl(desc)}</strong></span>
@@ -141,28 +155,38 @@ export default async function (el, params = []) {
         <span>Orçamentos em aberto: <strong>${orc.length}</strong> (${brl(orc.reduce((s, x) => s + totais(x).total, 0))})</span>
         <span>Clientes novas: <strong>${novos}</strong></span>
       </div>
+      <p class="small muted nota-lucro">Lucro líquido = faturamento − repasses às parceiras − custo de material. Não inclui outras despesas (transporte, cursos, aluguel).</p>
 
       <section class="card">
         <div class="sec-head"><h3>Faturamento por ${porSemana ? 'semana' : 'mês'}</h3>
-          <div class="legend"><span><i style="background:${COR_LIQ}"></i>Fica com você</span><span><i style="background:${COR_REP}"></i>Repasses</span></div></div>
-        <div class="chart-box"><canvas id="ch-tempo" role="img" aria-label="Faturamento por período: valor que fica com você e repasses"></canvas></div>
+          <div class="legend"><span><i style="background:${COR_LIQ}"></i>Lucro líquido</span><span><i style="background:${COR_MAT}"></i>Material</span><span><i style="background:${COR_REP}"></i>Repasses</span></div></div>
+        <div class="chart-box"><canvas id="ch-tempo" role="img" aria-label="Faturamento por período dividido em lucro líquido, custo de material e repasses"></canvas></div>
         <details class="tbl-details"><summary>Ver tabela</summary><div class="table-wrap"><table class="tbl">
-          <thead><tr><th>Período</th><th class="r">Atend.</th><th class="r">Fica com você</th><th class="r">Repasses</th><th class="r">Total</th></tr></thead>
-          <tbody>${serie.map((s) => html`<tr><td>${s.label}</td><td class="r">${s.n}</td><td class="r">${brl(s.liq)}</td><td class="r">${brl(s.rep)}</td><td class="r">${brl(s.liq + s.rep)}</td></tr>`)}</tbody></table></div></details>
+          <thead><tr><th>Período</th><th class="r">Atend.</th><th class="r">Lucro líquido</th><th class="r">Material</th><th class="r">Repasses</th><th class="r">Total</th></tr></thead>
+          <tbody>${serie.map((s) => html`<tr><td>${s.label}</td><td class="r">${s.n}</td><td class="r">${brl(s.lucro)}</td><td class="r">${brl(s.mat)}</td><td class="r">${brl(s.rep)}</td><td class="r">${brl(s.lucro + s.mat + s.rep)}</td></tr>`)}</tbody></table></div></details>
       </section>
+
+      ${servL.length ? html`<section class="card">
+        <div class="sec-head"><h3>Custo e lucro por serviço</h3><a class="link" href="#/produtos/custos">${icon('box')} Custos dos serviços</a></div>
+        <div class="table-wrap"><table class="tbl tbl-cards tbl-serv"><thead><tr><th>Serviço</th><th class="r">Qtd</th><th class="r">Faturado</th><th class="r">Repasses</th><th class="r">Material</th><th class="r">Custo médio</th><th class="r">Lucro</th><th class="r">Margem</th></tr></thead>
+          <tbody>${servL.map(([k, s]) => { const l = s.fat - s.rep - s.mat; return html`<tr>
+            <td data-label="Serviço"><strong>${k}</strong>${s.semFicha ? html` <span class="badge st-orcamento">sem custo</span>` : ''}</td>
+            <td class="r" data-label="Qtd">${s.qtd}</td><td class="r" data-label="Faturado">${brl(s.fat)}</td><td class="r" data-label="Repasses">${brl(s.rep)}</td>
+            <td class="r" data-label="Material">${brl(s.mat)}</td><td class="r" data-label="Custo médio">${s.qtdMat && !s.semFicha ? brl(s.mat / s.qtdMat) : '—'}</td>
+            <td class="r ${l < 0 ? 'neg-txt' : ''}" data-label="Lucro"><strong>${brl(l)}</strong></td><td class="r" data-label="Margem">${s.fat > 0 ? pct((l / s.fat) * 100) : '—'}</td></tr>`; })}</tbody></table></div>
+        <p class="small muted">Por serviço: faturado − repasses − material. Custo médio = material por atendimento${state.config?.custo_material_parceiras ? '' : ' feito por você (as parceiras usam os próprios produtos)'}. Deslocamentos e descontos entram só no total do período.</p>
+      </section>` : ''}
 
       <div class="grid-2 rel-grid">
         <section class="card">
           <h3>Serviços mais realizados</h3>
-          ${servL.length ? html`<div class="chart-box" style="height:${Math.max(160, servL.length * 44)}px"><canvas id="ch-serv" role="img" aria-label="Quantidade por serviço"></canvas></div>
-          <div class="table-wrap"><table class="tbl"><thead><tr><th>Serviço</th><th class="r">Qtd</th><th class="r">Faturado</th></tr></thead>
-            <tbody>${servL.map(([k, s]) => html`<tr><td>${k}</td><td class="r">${s.qtd}</td><td class="r">${brl(s.fat)}</td></tr>`)}</tbody></table></div>` : vazio('—')}
+          ${servL.length ? html`<div class="chart-box" style="height:${Math.max(160, servL.length * 44)}px"><canvas id="ch-serv" role="img" aria-label="Quantidade por serviço"></canvas></div>` : vazio('—')}
         </section>
         <section class="card">
           <h3>Por profissional</h3>
-          <div class="table-wrap"><table class="tbl"><thead><tr><th>Profissional</th><th class="r">Atend.</th><th class="r">Faturado</th><th class="r">Repasse</th><th class="r">Fica c/ você</th></tr></thead>
-            <tbody>${profL.map(([pid, p]) => html`<tr><td><i class="dot" style="background:${prof(pid)?.cor || '#999'}"></i> ${profNome(pid)}</td><td class="r">${p.at}</td><td class="r">${brl(p.fat)}</td><td class="r">${brl(p.rep)}</td><td class="r">${brl(p.fat - p.rep)}</td></tr>`)}</tbody></table></div>
-          <p class="small muted">“Faturado” considera só os serviços de cada profissional (sem deslocamento e desconto).</p>
+          <div class="table-wrap"><table class="tbl tbl-cards"><thead><tr><th>Profissional</th><th class="r">Atend.</th><th class="r">Faturado</th><th class="r">Repasse</th><th class="r">Material</th><th class="r">Lucro</th></tr></thead>
+            <tbody>${profL.map(([pid, p]) => html`<tr><td data-label="Profissional"><i class="dot" style="background:${prof(pid)?.cor || '#999'}"></i> ${profNome(pid)}</td><td class="r" data-label="Atend.">${p.at}</td><td class="r" data-label="Faturado">${brl(p.fat)}</td><td class="r" data-label="Repasse">${brl(p.rep)}</td><td class="r" data-label="Material">${brl(p.mat)}</td><td class="r" data-label="Lucro">${brl(p.fat - p.rep - p.mat)}</td></tr>`)}</tbody></table></div>
+          <p class="small muted">“Faturado” considera só os serviços de cada profissional (sem deslocamento e desconto). Repasse inclui o deslocamento pago à parceira.</p>
           <h3 class="mt">Formas de pagamento</h3>
           <div class="rep-list">${Object.entries(formas).sort((p, q) => q[1] - p[1]).map(([k, val]) => html`<div class="res-l"><span>${k}</span><span>${brl(val)} <small class="muted">(${pct(fat ? (val / fat) * 100 : 0)})</small></span></div>`)}</div>
         </section>
@@ -185,7 +209,8 @@ export default async function (el, params = []) {
       data: {
         labels: serie.map((s) => s.label),
         datasets: [
-          { label: 'Fica com você', data: serie.map((s) => s.liq), backgroundColor: COR_LIQ, borderColor: SURF, borderWidth: { top: 2 }, borderRadius: 0, borderSkipped: false, maxBarThickness: 46 },
+          { label: 'Lucro líquido', data: serie.map((s) => s.lucro), backgroundColor: COR_LIQ, borderColor: SURF, borderWidth: { top: 2 }, borderRadius: 0, borderSkipped: false, maxBarThickness: 46 },
+          { label: 'Material', data: serie.map((s) => s.mat), backgroundColor: COR_MAT, borderColor: SURF, borderWidth: { top: 2, bottom: 2 }, borderRadius: 0, borderSkipped: false, maxBarThickness: 46 },
           { label: 'Repasses', data: serie.map((s) => s.rep), backgroundColor: COR_REP, borderColor: SURF, borderWidth: { bottom: 2 }, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: false, maxBarThickness: 46 },
         ],
       },
@@ -220,13 +245,14 @@ export default async function (el, params = []) {
   $('#de', el).addEventListener('change', (e) => { if (e.target.value) { de = new Date(e.target.value + 'T00:00'); if (per === 'custom') carregar(); } });
   $('#ate', el).addEventListener('change', (e) => { if (e.target.value) { ate = new Date(e.target.value + 'T00:00'); if (per === 'custom') carregar(); } });
   $('#exp', el).addEventListener('click', () => {
-    const linhas = [['Data', 'Hora', 'Cliente', 'Telefone', 'Ocasião', 'Status', 'Local', 'Serviços', 'Profissionais', 'Serviços (R$)', 'Deslocamento (R$)', 'Desconto (R$)', 'Total (R$)', 'Repasses (R$)', 'Fica com você (R$)', 'Pagamento', 'Forma', 'Recebido (R$)']];
+    const linhas = [['Data', 'Hora', 'Cliente', 'Telefone', 'Ocasião', 'Status', 'Local', 'Serviços', 'Profissionais', 'Serviços (R$)', 'Deslocamento (R$)', 'Desconto (R$)', 'Total (R$)', 'Repasses (R$)', 'Após repasses (R$)', 'Material (R$)', 'Lucro líquido (R$)', 'Pagamento', 'Forma', 'Recebido (R$)']];
     const n = (x) => x.toFixed(2).replace('.', ',');
     dados.forEach((x) => {
       const t = totais(x);
+      const mt = materialAgendamento(x);
       linhas.push([dataBR(x.inicio), new Date(x.inicio).toTimeString().slice(0, 5), x.cliente?.nome, x.cliente?.telefone, x.titulo, STATUS[x.status]?.nome, LOCAL[x.local_tipo],
         (x.itens || []).map((i) => `${i.quantidade}x ${i.descricao}`).join(' | '), profsDoAgendamento(x).map(profNome).join(' | '),
-        n(t.servicos), n(t.deslocamento), n(t.desconto), n(t.total), n(t.repasses), n(t.liquido), PAGTO[x.pagamento_status], x.forma_pagamento, n(Number(x.valor_recebido || 0))]);
+        n(t.servicos), n(t.deslocamento), n(t.desconto), n(t.total), n(t.repasses), n(t.liquido), n(mt), n(t.liquido - mt), PAGTO[x.pagamento_status], x.forma_pagamento, n(Number(x.valor_recebido || 0))]);
     });
     baixarArquivo(`relatorio-bru-polak-${toDateInput(new Date())}.csv`, csv(linhas), 'text/csv;charset=utf-8');
   });

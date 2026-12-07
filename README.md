@@ -7,12 +7,13 @@ para a **Bru Polak – Maquiagem & Lash Design**.
 - **Agenda** compartilhada (mês, semana, dia e lista), com cor por profissional e aviso de horário ocupado.
 - **Clientes**: endereço com busca por CEP, data de nascimento, telefone/WhatsApp, observações, localização no mapa e histórico.
 - **Serviços** com preço e duração (maquiagem, design de sobrancelha, com tintura, com henna, brow lamination, lash lifting).
+- **Produtos e custos**: cadastro dos produtos (preço pago e conteúdo da embalagem em ml, g, unidades ou aplicações) e ficha de custo de cada serviço (quanto de cada produto se usa), com custo de material, lucro e margem por serviço.
 - **Parceiras**: cadastro, taxa da Bruna por serviço (padrão 20%), cor na agenda, chave Pix e acesso individual.
 - **Orçamentos** em imagem com a marca (profissional, valores separados, deslocamento, data, horário e local), prontos para mandar no WhatsApp.
 - **Roteiro do dia** no mapa: ordem dos atendimentos, km e tempo entre eles, aviso de horário apertado e rota completa no Google Maps/Waze.
 - **Deslocamento**: valor cobrado da cliente (com cálculo automático por km) e repasse de deslocamento para a parceira.
 - **Repasses**: quanto pagar a cada parceira, registrar o pagamento com data e **comprovante (imagem)**, e enviar extrato.
-- **Relatórios**: faturamento, quanto fica com a Bruna, repasses, ticket médio, serviços mais feitos, desempenho por profissional, melhores clientes, formas de pagamento e exportação para planilha.
+- **Relatórios**: faturamento, repasses, custo de material, lucro líquido e margem, custo e lucro por serviço, ticket médio, serviços mais feitos, desempenho por profissional, melhores clientes, formas de pagamento e exportação para planilha.
 - **Clientes sem atendimento recente** (Relatórios): filtro por serviço e por dias sem atendimento, proximidade dos atendimentos do dia e envio de mensagens pelo WhatsApp com modelos editáveis (promoção, lembrei de você, estarei perto de você hoje…), com registro de quem já recebeu.
 - **Backup** completo em um clique (Configurações).
 
@@ -49,5 +50,6 @@ os campos permitidos), não apenas escondida na tela.
 - `banco-de-dados.sql`: estrutura completa do banco (tabelas, regras de acesso, funções, bucket de comprovantes).
 - `migracao-002.sql`: atualização aplicada em 04/12/2026 (contato da cliente oculto + comprovantes).
 - `migracao-003.sql`: modelos de mensagem e histórico de envios pelo WhatsApp.
+- `migracao-004.sql`: produtos e ficha de custo por serviço; custo de material registrado em cada atendimento (aplicada em 07/12/2026, somente acréscimos).
 - `config.js`: endereço do banco (a chave "anon" é pública por natureza).
 - Demais arquivos: o app (HTML/CSS/JS puro, sem build), bibliotecas incluídas localmente.

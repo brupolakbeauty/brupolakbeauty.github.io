@@ -14,6 +14,7 @@ const ROTAS_ADMIN = [
   { id: 'roteiro', nome: 'Roteiro', ico: 'route', mob: true },
   { id: 'equipe', nome: 'Parceiras', ico: 'sparkle' },
   { id: 'servicos', nome: 'Serviços', ico: 'brush' },
+  { id: 'produtos', nome: 'Produtos e custos', ico: 'box' },
   { id: 'repasses', nome: 'Repasses', ico: 'wallet' },
   { id: 'relatorios', nome: 'Relatórios', ico: 'chart' },
   { id: 'config', nome: 'Configurações', ico: 'settings' },
@@ -33,13 +34,14 @@ const VIEWS = {
   roteiro: () => import('./view-roteiro.js'),
   equipe: () => import('./view-equipe.js'),
   servicos: () => import('./view-servicos.js'),
+  produtos: () => import('./view-produtos.js'),
   repasses: () => import('./view-repasses.js'),
   rendimentos: () => import('./view-rendimentos.js'),
   relatorios: () => import('./view-relatorios.js'),
   config: () => import('./view-config.js'),
   conta: () => import('./view-conta.js'),
 };
-const SO_ADMIN = new Set(['clientes', 'orcamentos', 'equipe', 'servicos', 'repasses', 'relatorios', 'config']);
+const SO_ADMIN = new Set(['clientes', 'orcamentos', 'equipe', 'servicos', 'produtos', 'repasses', 'relatorios', 'config']);
 
 const root = document.getElementById('app');
 let limparView = null;

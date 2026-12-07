@@ -27,14 +27,14 @@ export default async function equipe(el) {
       ${lista.map((p) => {
         const st = statusAcesso(p);
         return html`<div class="card prof-card ${p.ativo ? '' : 'faded'}">
-          <div class="cli-top">
+          <div class="prof-head">
             <span class="avatar" style="background:${p.cor}">${p.nome.charAt(0).toUpperCase()}</span>
-            <div class="grow"><strong>${p.nome}</strong>
-              <small class="muted">${p.papel === 'admin' ? 'Administradora' : `Parceira · taxa ${pct(p.taxa_percentual)}`}</small></div>
-            <span class="badge ${st.cls}">${st.txt}</span>
+            <div class="prof-id"><strong>${p.nome}</strong>
+              <small class="muted">${p.papel === 'admin' ? 'Administradora' : `Parceira · taxa ${pct(p.taxa_percentual)}`}</small>
+              <span class="badge ${st.cls}">${st.txt}</span></div>
           </div>
-          <small class="muted">${p.especialidades || ''}</small>
-          <small class="muted">${[telefoneBR(p.telefone), p.email].filter(Boolean).join(' · ')}</small>
+          ${p.especialidades ? html`<small class="muted">${p.especialidades}</small>` : ''}
+          <small class="muted prof-contato">${[telefoneBR(p.telefone), p.email].filter(Boolean).join(' · ')}</small>
           <div class="orc-card-actions">
             <button class="btn btn-ghost btn-sm" data-edit="${p.id}">${icon('edit')} Editar</button>
             ${p.papel !== 'admin' && p.ativo && !p.user_id ? html`<button class="btn btn-primary btn-sm" data-conv="${p.id}">${icon('key')} ${st.txt === 'Convite pendente' ? 'Novo convite' : 'Gerar convite'}</button>` : ''}
