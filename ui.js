@@ -140,6 +140,8 @@ const P = {
   route: '<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.8"/>',
   sparkle: '<path d="M12 3c.6 4.2 1.8 5.4 6 6-4.2.6-5.4 1.8-6 6-.6-4.2-1.8-5.4-6-6 4.2-.6 5.4-1.8 6-6z"/><path d="M19 15c.3 1.8.8 2.3 2.5 2.5-1.7.3-2.2.8-2.5 2.5-.3-1.7-.8-2.2-2.5-2.5 1.7-.2 2.2-.7 2.5-2.5z"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/>',
+  receipt: '<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   wallet: '<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/><path d="M6 6V5a2 2 0 0 1 2-2h9"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -165,6 +167,8 @@ const P = {
   brush: '<path d="M20 4 10.5 13.5M14 4l6 6"/><path d="M9.5 14.5c-2 0-3.5 1.5-3.5 3.5 0 1-1 2-2 2 1.5 1 3 1 4.5 1 2.5 0 4-1.5 4-4z"/>',
   backup: '<ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>',
   arrowLeft: '<path d="M15 5l-7 7 7 7"/>',
   waze: '<path d="M19.5 11.5a7.5 7.5 0 0 0-15 0c0 1.5-1 2.5-2 3 1 1.5 3 2 4.5 2 1 1.5 3 2.5 5.5 2.5 4.1 0 7-3.4 7-7.5z"/><circle cx="9.5" cy="10.5" r=".8"/><circle cx="14.5" cy="10.5" r=".8"/><path d="M9.5 13.5c1.2 1 3.8 1 5 0"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
@@ -273,6 +277,8 @@ export function msgErro(e) {
   if (/precisa_existir_admin/.test(m)) return 'O sistema precisa ter pelo menos uma administradora ativa.';
   if (/nao_pode_resetar_proprio_acesso/.test(m)) return 'Você não pode resetar o seu próprio acesso. Use "Alterar senha".';
   if (/convite_nao_gerado/.test(m)) return 'Não foi possível gerar o convite (profissional inativa ou já com acesso).';
+  if (/email_com_acesso/.test(m)) return 'O e-mail não pode ser trocado enquanto ela tem acesso. Use “Resetar senha” primeiro.';
+  if (/profissionais_email_uk/.test(m)) return 'Já existe uma profissional com este e-mail (veja também as inativas).';
   if (/sem_permissao|sem_acesso|row-level security|permission denied|42501/.test(m + code)) return 'Você não tem permissão para esta ação.';
   if (code === '23503' || /foreign key/i.test(m)) return 'Não é possível excluir: existem agendamentos ligados a este cadastro.';
   if (code === '23505' || /duplicate key/i.test(m)) return 'Já existe um cadastro com esses dados (ex.: e-mail repetido).';

@@ -65,3 +65,23 @@ export function materialItem(i) {
 export const materialAgendamento = (a) => (a.itens || []).reduce((s, i) => s + materialItem(i), 0);
 /** Serviço do catálogo realizado sem ficha de custo (para avisar nos relatórios) */
 export const itemSemFicha = (i) => !!i.servico_id && contaMaterial(i) && custoUnitItem(i) == null;
+
+// ---------------------------------------------------------------------
+// Taxa da maquininha de cartão
+// ---------------------------------------------------------------------
+export const FORMAS_CARTAO = { 'Cartão de crédito': 'taxa_cartao_credito', 'Cartão de débito': 'taxa_cartao_debito' };
+/** % da taxa do pagamento: a registrada no atendimento ou, se ainda não houver, a atual das configurações */
+export function taxaPct(a) {
+  const k = FORMAS_CARTAO[a?.forma_pagamento];
+  if (!k) return 0;
+  if (a.taxa_cartao !== null && a.taxa_cartao !== undefined && a.taxa_cartao !== '') return Number(a.taxa_cartao);
+  return Number(state.config?.[k]) || 0;
+}
+/** Valor da taxa do cartão: sobre o que foi recebido (ou sobre o total, se marcado como pago sem valor) */
+export function taxaCartao(a, total, { estimar = false } = {}) {
+  const p = taxaPct(a);
+  if (!p) return 0;
+  const rec = Number(a.valor_recebido) || 0;
+  const base = rec > 0 ? rec : (estimar || a.pagamento_status === 'pago' ? Number(total) || 0 : 0);
+  return (base * p) / 100;
+}

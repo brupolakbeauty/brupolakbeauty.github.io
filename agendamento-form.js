@@ -1,7 +1,7 @@
 // agendamento-form.js — criar/editar agendamento ou orçamento (somente admin)
 import { api } from './api.js';
 import { state, prof, profNome, profsAtivos, totais, servico } from './state.js';
-import { carregarCustosSeguro, materialAgendamento } from './custos.js';
+import { carregarCustosSeguro, materialAgendamento, taxaCartao, taxaPct } from './custos.js';
 import {
   html, render, raw, $, $$, icon, toast, msgErro, modal, confirmar, lerForm, carregando, debounce,
   brl, num, round2, toDateInput, toTimeInput, fromInputs, inicioDia, fimDia, telefoneBR, waLink,
@@ -329,18 +329,25 @@ export async function abrirAgendamento(opts = {}) {
     const parcial = montarParcial();
     const t = totais(parcial);
     const mat = custosProntos ? materialAgendamento(parcial) : 0;
+    // taxa da maquininha: usa a já registrada (ao editar, se a forma não mudou) ou a das configurações
+    const formaAtual = f.forma_pagamento.value;
+    const pagto = { forma_pagamento: formaAtual, taxa_cartao: formaAtual === ag?.forma_pagamento ? ag?.taxa_cartao : null, valor_recebido: num(f.valor_recebido.value), pagamento_status: f.pagamento_status.value };
+    const tx = taxaCartao(pagto, t.total, { estimar: true });
+    const lucroAt = t.liquido - mat - tx;
     render($('#resumo', m.el), html`
       <div class="res-l"><span>Serviços</span><span>${brl(t.servicos)}</span></div>
       <div class="res-l"><span>Deslocamento</span><span>${brl(t.deslocamento)}</span></div>
       ${t.desconto ? html`<div class="res-l"><span>Desconto</span><span>− ${brl(t.desconto)}</span></div>` : ''}
       <div class="res-l total"><span>Total da cliente</span><span>${brl(t.total)}</span></div>
       <div class="res-l"><span>Repasses às parceiras</span><span>− ${brl(t.repasses)}</span></div>
-      ${custosProntos ? html`<div class="res-l"><span>Material (estimado)</span><span>− ${brl(mat)}</span></div>
-        <div class="res-l liq"><span>Lucro líquido</span><span>${brl(t.liquido - mat)}</span></div>`
-        : html`<div class="res-l liq"><span>Fica com você</span><span>${brl(t.liquido)}</span></div>`}`);
+      ${custosProntos ? html`<div class="res-l"><span>Material (estimado)</span><span>− ${brl(mat)}</span></div>` : ''}
+      ${tx ? html`<div class="res-l"><span>Taxa do cartão (${String(taxaPct(pagto)).replace('.', ',')}%)</span><span>− ${brl(tx)}</span></div>` : ''}
+      <div class="res-l liq"><span>${custosProntos || tx ? 'Lucro do atendimento' : 'Fica com você'}</span><span>${brl(lucroAt)}</span></div>`);
   }
   f.valor_deslocamento.addEventListener('input', recalcular);
   f.desconto.addEventListener('input', recalcular);
+  ['forma_pagamento', 'pagamento_status'].forEach((n) => f[n].addEventListener('change', recalcular));
+  f.valor_recebido.addEventListener('input', recalcular);
 
   // ---------- Horários ----------
   function duracaoItens() {
@@ -449,7 +456,15 @@ export async function abrirAgendamento(opts = {}) {
     gerarOrcamento(await api.agendamento(id));
   });
   $('#excluir', m.foot)?.addEventListener('click', async () => {
-    if (!(await confirmar('Excluir este registro? Os repasses ligados a ele também serão apagados.', { ok: 'Excluir', perigo: true }))) return;
+    const pagos = (ag.equipe || []).filter((e) => e.repasse_pago);
+    const recebido = Number(ag.valor_recebido) || 0;
+    const avisos = [];
+    if (recebido > 0 || ag.pagamento_status === 'pago') avisos.push(`o pagamento da cliente${recebido ? ` (${brl(recebido)})` : ''}`);
+    if (pagos.length) avisos.push(`${pagos.length > 1 ? 'os repasses já pagos' : 'o repasse já pago'} à parceira${pagos.some((e) => e.comprovante_path) ? ', com o comprovante' : ''}`);
+    const txt = avisos.length
+      ? `Este atendimento tem ${avisos.join(' e ')}. Excluir apaga esses registros dos relatórios. Se ele só não aconteceu, prefira mudar o status para “Cancelado”. Excluir mesmo assim?`
+      : 'Excluir este registro? Os repasses ligados a ele também serão apagados.';
+    if (!(await confirmar(txt, { ok: 'Excluir', perigo: true }))) return;
     try { await api.excluirAgendamento(ag.id); toast('Excluído.'); opts.onSalvo && opts.onSalvo(null); m.close(); }
     catch (ex) { toast(msgErro(ex), 'erro'); }
   });

@@ -1,7 +1,7 @@
 // view-config.js — configurações do negócio (admin)
 import { api } from './api.js';
 import { state } from './state.js';
-import { html, render, $, icon, toast, msgErro, lerForm, carregando, baixarArquivo, toDateInput, soDigitos, telefoneBR, mascaraTelefone } from './ui.js';
+import { html, render, $, icon, toast, msgErro, lerForm, carregando, baixarArquivo, toDateInput, soDigitos, telefoneBR, mascaraTelefone, num } from './ui.js';
 import { criarMapa, marcador, geocodificarTexto } from './geo.js';
 
 export default async function config(el) {
@@ -54,6 +54,14 @@ export default async function config(el) {
         <div class="geo-line"><button type="button" class="btn btn-ghost btn-sm" id="loc-base">${icon('pin')} Localizar endereço</button><span class="small muted">Ou arraste o marcador no mapa.</span></div>
         <div class="mini-map" id="mapa-base"></div>
       </section>
+      <section class="card">
+        <h3>${icon('card')} Pagamentos com cartão</h3>
+        <p class="small muted">Taxa que a maquininha desconta em cada venda. Ela entra como custo nos relatórios e no lucro líquido. Cada pagamento guarda a taxa de quando foi registrado: mudar aqui não altera os meses anteriores.</p>
+        <div class="grid-form g4">
+          <label class="fld"><span>Taxa no débito (%)</span><input name="taxa_cartao_debito" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${Number(c.taxa_cartao_debito) || ''}" placeholder="Ex.: 1,99"></label>
+          <label class="fld"><span>Taxa no crédito (%)</span><input name="taxa_cartao_credito" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${Number(c.taxa_cartao_credito) || ''}" placeholder="Ex.: 4,98"></label>
+        </div>
+      </section>
       <p class="form-erro"></p>
       <div class="sticky-save"><button class="btn btn-primary" type="submit">Salvar configurações</button></div>
     </form>
@@ -97,6 +105,8 @@ export default async function config(el) {
       valor_km: Number(d.valor_km) || 0,
       deslocamento_minimo: Number(d.deslocamento_minimo) || 0,
       validade_orcamento_dias: parseInt(d.validade_orcamento_dias, 10) || 7,
+      taxa_cartao_debito: Math.min(Math.max(num(d.taxa_cartao_debito), 0), 30),
+      taxa_cartao_credito: Math.min(Math.max(num(d.taxa_cartao_credito), 0), 30),
       base_lat: lat, base_lng: lng, logo_data_url: logo,
     };
     const b = $('button[type=submit]', f); carregando(b, true, 'Salvando…');

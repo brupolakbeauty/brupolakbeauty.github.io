@@ -43,6 +43,8 @@ export const api = {
   async sair() { await sb.auth.signOut(); },
   async alterarSenha(nova) { return chk(await sb.auth.updateUser({ password: nova })); },
   async meuPerfil() { return chk(await sb.rpc('meu_perfil')); },
+  /** 'ativo' | 'inativo' | 'sem_cadastro' — para a mensagem certa quando o login não tem acesso */
+  async situacaoAcesso() { return chk(await sb.rpc('situacao_acesso')); },
 
   // ---------- Configurações ----------
   async config() { return chk(await sb.from('configuracoes').select('*').eq('id', 1).maybeSingle()); },
@@ -112,6 +114,15 @@ export const api = {
     chk(await sb.from('agendamento_itens').update({ custo_unitario: null }).eq('servico_id', servicoId).not('custo_unitario', 'is', null));
   },
 
+  // ---------- Despesas: gastos do mês e compras de equipamento (admin) ----------
+  async despesas() { return chk(await sb.from('despesas').select('*').order('data', { ascending: false })); },
+  async salvarDespesa(d) {
+    const { id, created_at, updated_at, ...x } = d;
+    if (id) return chk(await sb.from('despesas').update(x).eq('id', id).select().single());
+    return chk(await sb.from('despesas').insert(x).select().single());
+  },
+  async excluirDespesa(id) { return chk(await sb.from('despesas').delete().eq('id', id)); },
+
   // ---------- Agendamentos (admin) ----------
   async agendamentos(inicio, fim) {
     return todos(() => sb.from('agendamentos').select(SEL_AG)
@@ -123,7 +134,13 @@ export const api = {
   },
   async agendamento(id) { return chk(await sb.from('agendamentos').select(SEL_AG).eq('id', id).single()); },
   async salvarAgendamento(payload) { return chk(await sb.rpc('salvar_agendamento', { p: payload })); },
-  async excluirAgendamento(id) { return chk(await sb.from('agendamentos').delete().eq('id', id)); },
+  async excluirAgendamento(id) {
+    // comprovantes de repasse deste atendimento: apagados do armazenamento depois da exclusão (antes ficavam perdidos)
+    const comps = (chk(await sb.from('agendamento_equipe').select('comprovante_path').eq('agendamento_id', id)) || [])
+      .map((x) => x.comprovante_path).filter(Boolean);
+    chk(await sb.from('agendamentos').delete().eq('id', id));
+    if (comps.length) await sb.storage.from('comprovantes').remove(comps).catch(() => {});
+  },
   async mudarStatus(id, status) { return chk(await sb.from('agendamentos').update({ status }).eq('id', id)); },
   /** pago=false limpa data e comprovante. comprovante: undefined = não mexe; null = remove; texto = caminho */
   async marcarRepasse(agendamentoId, profissionalId, pago, { data, comprovante } = {}) {
@@ -181,7 +198,7 @@ export const api = {
 
   // ---------- Backup ----------
   async exportarTudo() {
-    const tabelas = ['configuracoes', 'profissionais', 'clientes', 'servicos', 'agendamentos', 'agendamento_itens', 'agendamento_equipe', 'mensagens_modelos', 'mensagens_enviadas', 'produtos', 'servico_produtos'];
+    const tabelas = ['configuracoes', 'profissionais', 'clientes', 'servicos', 'agendamentos', 'agendamento_itens', 'agendamento_equipe', 'mensagens_modelos', 'mensagens_enviadas', 'produtos', 'servico_produtos', 'despesas'];
     const out = { exportado_em: new Date().toISOString() };
     for (const t of tabelas) {
       out[t] = await todos(() => {

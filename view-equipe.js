@@ -15,14 +15,27 @@ function statusAcesso(p) {
   return { txt: 'Sem acesso', cls: 'st-agendado' };
 }
 
+let filtro = 'ativas';   // mantém o filtro escolhido enquanto o app está aberto
+
 export default async function equipe(el) {
   await recarregarProfs();
-  const lista = state.profs;
+  const todas = state.profs;
+  const nAt = todas.filter((p) => p.ativo).length;
+  const nIn = todas.length - nAt;
+  if (filtro === 'inativas' && !nIn) filtro = 'ativas';
+  const lista = todas.filter((p) => (filtro === 'todas' ? true : filtro === 'inativas' ? !p.ativo : p.ativo));
   render(el, html`
     <div class="page-head">
       <div><h1>Parceiras</h1><p class="muted">Profissionais, taxa de cada uma e acessos ao sistema.</p></div>
       <button class="btn btn-primary" id="nova">${icon('plus')} Nova parceira</button>
     </div>
+    <div class="tabs tabs-inline" role="tablist" aria-label="Filtrar parceiras">
+      <button role="tab" class="tab ${filtro === 'ativas' ? 'on' : ''}" data-filtro="ativas">Ativas (${nAt})</button>
+      <button role="tab" class="tab ${filtro === 'inativas' ? 'on' : ''}" data-filtro="inativas" ${nIn ? '' : 'disabled'}>Inativas (${nIn})</button>
+      <button role="tab" class="tab ${filtro === 'todas' ? 'on' : ''}" data-filtro="todas">Todas</button>
+    </div>
+    ${filtro === 'inativas' ? html`<p class="small muted">Parceiras inativas não conseguem entrar no sistema, mas o histórico delas fica guardado. Ao reativar, a mesma senha volta a funcionar.</p>` : ''}
+    ${!lista.length ? html`<div class="card">${vazio('Nenhuma parceira neste filtro.')}</div>` : ''}
     <div class="cards-grid">
       ${lista.map((p) => {
         const st = statusAcesso(p);
@@ -38,7 +51,8 @@ export default async function equipe(el) {
           <div class="orc-card-actions">
             <button class="btn btn-ghost btn-sm" data-edit="${p.id}">${icon('edit')} Editar</button>
             ${p.papel !== 'admin' && p.ativo && !p.user_id ? html`<button class="btn btn-primary btn-sm" data-conv="${p.id}">${icon('key')} ${st.txt === 'Convite pendente' ? 'Novo convite' : 'Gerar convite'}</button>` : ''}
-            ${p.papel !== 'admin' && p.user_id ? html`<button class="btn btn-ghost btn-sm" data-reset="${p.id}">${icon('refresh')} Resetar senha</button>` : ''}
+            ${p.papel !== 'admin' && p.user_id && p.ativo ? html`<button class="btn btn-ghost btn-sm" data-reset="${p.id}">${icon('refresh')} Resetar senha</button>` : ''}
+            ${!p.ativo ? html`<button class="btn btn-primary btn-sm" data-reativar="${p.id}">${icon('check')} Reativar</button>` : ''}
           </div>
         </div>`;
       })}
@@ -55,6 +69,16 @@ export default async function equipe(el) {
     </div>`);
 
   const recarregar = () => equipe(el);
+  $$('[data-filtro]', el).forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.filtro; recarregar(); }));
+  $$('[data-reativar]', el).forEach((b) => b.addEventListener('click', async () => {
+    const p = lista.find((x) => x.id === b.dataset.reativar);
+    carregando(b, true);
+    try {
+      await api.salvarProfissional({ id: p.id, ativo: true });
+      toast(p.user_id ? `${p.nome} reativada: ela já pode entrar com a mesma senha.` : `${p.nome} reativada. Gere o convite para ela criar o acesso.`);
+      filtro = 'ativas'; recarregar();
+    } catch (ex) { toast(msgErro(ex), 'erro'); carregando(b, false); }
+  }));
   $('#nova', el).addEventListener('click', async () => { if (await abrirProf()) recarregar(); });
   $$('[data-edit]', el).forEach((b) => b.addEventListener('click', async () => {
     if (await abrirProf(lista.find((p) => p.id === b.dataset.edit))) recarregar();
@@ -130,18 +154,32 @@ function abrirProf(p = null) {
       if (!d.nome) { err.textContent = 'Informe o nome.'; return; }
       if (!ehAdmin && !d.email) { err.textContent = 'Informe o e-mail que ela usará para entrar.'; return; }
       if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = 'E-mail inválido.'; return; }
+      const dup = d.email && state.profs.find((x) => x.id !== p?.id && (x.email || '').toLowerCase() === d.email.toLowerCase());
+      if (dup) {
+        err.textContent = dup.ativo
+          ? `Já existe uma profissional com este e-mail: ${dup.nome}.`
+          : `Este e-mail é de ${dup.nome}, que está inativa. Em vez de cadastrar de novo, abra o filtro “Inativas” e toque em Reativar.`;
+        return;
+      }
       const dados = { ...d, email: d.email ? d.email.toLowerCase() : null, telefone: soDigitos(d.telefone) || null };
       if (ehAdmin) delete dados.ativo; else dados.taxa_percentual = Number(d.taxa_percentual) || 0;
       if (p?.user_id) delete dados.email;
       if (p) dados.id = p.id;
       carregando(e.currentTarget, true, 'Salvando…');
-      try { await api.salvarProfissional(dados); ok = true; toast('Salvo.'); m.close(); }
+      try {
+        await api.salvarProfissional(dados); ok = true;
+        toast(p?.ativo && dados.ativo === false ? `${d.nome} desativada: o acesso dela foi bloqueado. Ela aparece no filtro “Inativas”.` : 'Salvo.', 'ok', 5000);
+        m.close();
+      }
       catch (ex) { err.textContent = msgErro(ex); carregando(e.currentTarget, false); }
     });
     $('#del', m.foot)?.addEventListener('click', async () => {
-      if (!(await confirmar(`Excluir ${p.nome}? Se ela já tiver atendimentos, não será possível — nesse caso, desmarque “Ativa”.`, { ok: 'Excluir', perigo: true }))) return;
-      try { await api.excluirProfissional(p.id); ok = true; toast('Excluída.'); m.close(); }
-      catch (ex) { toast(msgErro(ex), 'erro', 5000); }
+      if (!(await confirmar(`Excluir ${p.nome}? O cadastro${p.user_id ? ' e o login dela' : ''} serão apagados, e o e-mail fica livre para um novo cadastro. Se ela tiver atendimentos, a exclusão não é permitida. Nesse caso, desmarque “Ativa” para bloquear o acesso e manter o histórico.`, { ok: 'Excluir', perigo: true }))) return;
+      try { await api.excluirProfissional(p.id); ok = true; toast(`${p.nome} excluída.`); m.close(); }
+      catch (ex) {
+        const fk = ex?.code === '23503' || /foreign key/i.test(ex?.message || '');
+        toast(fk ? `${p.nome} tem atendimentos registrados e por isso não pode ser excluída. Para bloquear o acesso e manter o histórico, desmarque “Ativa”.` : msgErro(ex), 'erro', 7000);
+      }
     });
   });
 }

@@ -133,7 +133,7 @@ export default async function inativas(el) {
         <tbody>${lista.map((x) => {
           const wa = waLink(x.c.telefone);
           return html`<tr>
-            <td class="c sel-td" data-label="Selecionar"><input type="checkbox" class="big-check" data-sel="${x.c.id}" ${sel.has(x.c.id) ? 'checked' : ''} ${wa ? '' : 'disabled'} aria-label="Selecionar ${x.c.nome}"></td>
+            <td class="c sel-td" data-label="Selecionar"><label class="sel-lbl"><input type="checkbox" class="big-check" data-sel="${x.c.id}" ${sel.has(x.c.id) ? 'checked' : ''} ${wa ? '' : 'disabled'} aria-label="Selecionar ${x.c.nome}"></label></td>
             <td data-label="Cliente"><span class="cell"><a href="#/clientes/${x.c.id}" class="in-nome">${x.c.nome}</a>
               <small class="muted">${telefoneBR(x.c.telefone) || 'sem telefone'}${x.c.bairro ? ` · ${x.c.bairro}` : ''}${x.dist != null ? ` · ${x.dist.toFixed(1).replace('.', ',')} km` : ''}</small></span></td>
             <td data-label="${serv ? 'Último deste serviço' : 'Último atendimento'}"><span class="cell">${x.ref

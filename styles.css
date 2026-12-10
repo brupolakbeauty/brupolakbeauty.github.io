@@ -206,8 +206,8 @@ input[type=checkbox], input[type=radio] { width: auto; min-height: 0; accent-col
 .chip { display: inline-flex; align-items: center; gap: .4em; border: 1px solid var(--line); background: var(--surface); padding: .4em .85em; border-radius: 999px; font: 500 .82rem var(--sans); color: var(--muted); cursor: pointer; }
 .chip.on { color: var(--ink); border-color: var(--rose); background: #FFF6F1; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; }
-.day-nav { display: inline-flex; align-items: center; gap: .4rem; }
-.day-nav input { width: auto; }
+.day-nav { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
+.day-nav input { width: auto; min-width: 0; }
 .mes { min-width: 150px; text-align: center; font: 500 1.25rem var(--serif); }
 
 .card { background: var(--surface); border: 1px solid #EFE5DE; border-radius: var(--radius); padding: 1.2rem; box-shadow: var(--shadow); min-width: 0; }
@@ -693,3 +693,52 @@ code.var { background: var(--surface-2); border-radius: 6px; padding: .05em .35e
 .nota-lucro { margin: -.4rem 0 1rem; }
 .tbl-serv td:first-child .badge { margin-left: .3rem; }
 .aniv-sel { display: grid; grid-template-columns: minmax(4.6rem, 6rem) minmax(0, 1fr); gap: .5rem; }
+
+/* ---------- Despesas ---------- */
+.mes-nav { display: flex; align-items: center; justify-content: center; gap: .6rem; margin: 0 0 1rem; }
+.mes-nav strong { font-family: var(--serif); font-size: 1.35rem; font-weight: 500; min-width: 11em; text-align: center; }
+.stats.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.desp-row { flex-wrap: nowrap; }
+.desp-row > .grow { flex: 1 1 auto; min-width: 0; }
+.desp-valor { flex: none; align-self: flex-start; padding-top: .1rem; }
+.desp-row .grow .badge { margin-top: .35rem; }
+.desp-mensal { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; }
+.info-card ul { margin: .4rem 0 .6rem; padding-left: 1.1rem; display: grid; gap: .3rem; }
+.dre { display: grid; gap: 0; }
+.dre .res-l { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.dre .res-l.sub { font-weight: 600; border-bottom-color: var(--ink-3, var(--line)); }
+.dre .res-l.liq { border-bottom: 0; }
+.dre .res-l small { color: var(--muted); font-weight: 400; }
+@media (max-width: 30em) {
+  .stats.stats-3 { grid-template-columns: 1fr 1fr; }
+  .stats.stats-3 .stat.accent { grid-column: 1 / -1; }
+  .mes-nav strong { min-width: 0; font-size: 1.2rem; }
+}
+@media (max-width: 47.5em) {
+  .page-head .actions.acoes-2 { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .page-head .actions.acoes-2 .btn { justify-content: center; padding-inline: .6rem; }
+  .acoes-2 .dsk { display: none; }
+  .acoes-2 .btn > span::first-letter { text-transform: uppercase; }
+}
+
+/* ---------- Toque no celular (iPhone e Android): alvos de 44 pt, como recomenda a Apple ---------- */
+@media (hover: none) and (pointer: coarse) {
+  .btn, .btn-sm { min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .tab, .tabs-inline .tab { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .chip { min-height: 40px; }
+  .check { min-height: 44px; }
+  .fc .fc-button { min-height: 40px; }
+  .install-x { width: 44px; height: 44px; }
+  .chip, .fc .fc-button { min-height: 44px; }
+  .seg-opt span { min-height: 44px; display: flex; align-items: center; }
+  .btn-text { min-width: 44px; }
+  .tbl-details summary { min-height: 44px; display: flex; align-items: center; margin-top: 0; }
+}
+input.big-check { width: 22px; height: 22px; }
+.sel-lbl { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: -11px; cursor: pointer; }
+@media (max-width: 60em) {
+  /* botão fixo de salvar fica acima do menu de baixo (antes ficava escondido atrás dele) */
+  .sticky-save { bottom: calc(60px + var(--safe-b)); }
+  .bottom-nav a, .bottom-nav button { font-size: .7rem; }
+}

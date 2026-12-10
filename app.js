@@ -15,6 +15,7 @@ const ROTAS_ADMIN = [
   { id: 'equipe', nome: 'Parceiras', ico: 'sparkle' },
   { id: 'servicos', nome: 'Serviços', ico: 'brush' },
   { id: 'produtos', nome: 'Produtos e custos', ico: 'box' },
+  { id: 'despesas', nome: 'Despesas', ico: 'receipt' },
   { id: 'repasses', nome: 'Repasses', ico: 'wallet' },
   { id: 'relatorios', nome: 'Relatórios', ico: 'chart' },
   { id: 'config', nome: 'Configurações', ico: 'settings' },
@@ -35,13 +36,14 @@ const VIEWS = {
   equipe: () => import('./view-equipe.js'),
   servicos: () => import('./view-servicos.js'),
   produtos: () => import('./view-produtos.js'),
+  despesas: () => import('./view-despesas.js'),
   repasses: () => import('./view-repasses.js'),
   rendimentos: () => import('./view-rendimentos.js'),
   relatorios: () => import('./view-relatorios.js'),
   config: () => import('./view-config.js'),
   conta: () => import('./view-conta.js'),
 };
-const SO_ADMIN = new Set(['clientes', 'orcamentos', 'equipe', 'servicos', 'produtos', 'repasses', 'relatorios', 'config']);
+const SO_ADMIN = new Set(['clientes', 'orcamentos', 'equipe', 'servicos', 'produtos', 'despesas', 'repasses', 'relatorios', 'config']);
 
 const root = document.getElementById('app');
 let limparView = null;
@@ -152,9 +154,15 @@ async function iniciarSessao() {
     state.perfil = await api.meuPerfil();
   } catch (e) { state.perfil = null; }
   if (!state.perfil) {
+    const sit = await api.situacaoAcesso().catch(() => null);
+    const MSG = {
+      inativo: ['Acesso desativado', 'Seu acesso foi desativado pela administradora. Se for um engano, fale com ela: ao reativar, a mesma senha volta a funcionar.'],
+      sem_cadastro: ['Cadastro não encontrado', 'Este login não está mais ligado a nenhuma profissional (o cadastro pode ter sido excluído). Peça à administradora para cadastrar você e gerar um novo convite.'],
+    };
+    const [tit, txt] = MSG[sit] || ['Acesso não liberado', 'Seu login não está vinculado a uma profissional ativa. Fale com a administradora.'];
     render(root, html`<div class="auth"><section class="auth-panel"><div class="auth-card center">
-      ${marca()}<h2 class="mt">Acesso não liberado</h2>
-      <p class="muted">Seu login não está vinculado a uma profissional ativa. Fale com a administradora.</p>
+      ${marca()}<h2 class="mt">${tit}</h2>
+      <p class="muted">${txt}</p>
       <button class="btn btn-primary" id="sair">Sair</button></div></section></div>`);
     $('#sair').addEventListener('click', async () => { await api.sair(); telaLogin(); });
     return;
